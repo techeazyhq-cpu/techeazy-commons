@@ -55,6 +55,8 @@ public final class ClaimsParser {
     public static final String CODE_NO_SUBJECT = "no-subject";
     public static final String CODE_NO_TENANT = "no-tenant";
     public static final String CODE_BAD_TENANT = "bad-tenant";
+    /** The tenant claim lists several tenants: the token is not for one tenant, and no service picks one for the caller. */
+    public static final String CODE_SEVERAL_TENANTS = "several-tenants";
     public static final String CODE_BAD_ROLES = "bad-roles";
     /** One of the product's attributes is present and is not plain tokens. The code does not say which or what it held. */
     public static final String CODE_BAD_ATTRIBUTE = "bad-attribute";
@@ -72,6 +74,19 @@ public final class ClaimsParser {
                 return new Invalid(CODE_NO_SUBJECT);
             }
             Object tenant = tokenClaims.get(names.tenantId());
+            if (names.tenantShape() == ClaimNames.TenantShape.EXACTLY_ONE) {
+                if (tenant instanceof Collection<?> several) {
+                    if (several.size() > 1) {
+                        return new Invalid(CODE_SEVERAL_TENANTS);
+                    }
+                    tenant = several.isEmpty() ? null : several.iterator().next();
+                } else if (tenant instanceof Map<?, ?> byAlias) {
+                    if (byAlias.size() > 1) {
+                        return new Invalid(CODE_SEVERAL_TENANTS);
+                    }
+                    tenant = byAlias.isEmpty() ? null : byAlias.keySet().iterator().next();
+                }
+            }
             if (tenant == null) {
                 return new Invalid(CODE_NO_TENANT);
             }

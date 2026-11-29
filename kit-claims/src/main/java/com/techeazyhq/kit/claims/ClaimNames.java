@@ -31,10 +31,23 @@ import java.util.Objects;
  *
  * @param rolesPath  the keys to walk to the roles, for example {@code ["roles"]} or {@code ["realm_access", "roles"]}
  * @param attributes the product's attributes: the name it reads them by, to the claim that holds them
+ * @param tenantShape how the tenant claim is shaped: one plain value, or a set that must hold exactly one
  */
-public record ClaimNames(String subject, String tenantId, List<String> rolesPath, Map<String, String> attributes) {
+public record ClaimNames(String subject, String tenantId, List<String> rolesPath, Map<String, String> attributes, TenantShape tenantShape) {
+
+    /**
+     * What the tenant claim may look like. {@link #PLAIN}: one UUID string (a claim written by an attribute mapper). {@link #EXACTLY_ONE}: the
+     * claim of an identity provider that lists a user's tenants (Keycloak's {@code organization}): a string, a list with one value, or a map
+     * with one key; none is "no tenant" and several is refused, because a token must be for one tenant (the service never picks one).
+     */
+    public enum TenantShape { PLAIN, EXACTLY_ONE }
+
+    public ClaimNames(String subject, String tenantId, List<String> rolesPath, Map<String, String> attributes) {
+        this(subject, tenantId, rolesPath, attributes, TenantShape.PLAIN);
+    }
 
     public ClaimNames {
+        Objects.requireNonNull(tenantShape, "tenantShape");
         Objects.requireNonNull(subject, "subject");
         Objects.requireNonNull(tenantId, "tenantId");
         if (rolesPath == null || rolesPath.isEmpty()) {
@@ -61,13 +74,21 @@ public record ClaimNames(String subject, String tenantId, List<String> rolesPath
     }
 
     public ClaimNames withRolesPath(String... path) {
-        return new ClaimNames(subject, tenantId, List.of(path), attributes);
+        return new ClaimNames(subject, tenantId, List.of(path), attributes, tenantShape);
+    }
+
+    /**
+     * The tenant is in the claim {@code claim} (Keycloak: {@code organization}), which lists the tenants of the user; the token must name
+     * exactly one, and a user of several asks for one when signing in ({@code organization:<alias>}).
+     */
+    public ClaimNames tenantFromExactlyOne(String claim) {
+        return new ClaimNames(subject, claim, rolesPath, attributes, TenantShape.EXACTLY_ONE);
     }
 
     /** The same names, also reading the attribute {@code name} from the claim {@code claim}. */
     public ClaimNames withAttribute(String name, String claim) {
         Map<String, String> more = new LinkedHashMap<>(attributes);
         more.put(name, claim);
-        return new ClaimNames(subject, tenantId, rolesPath, more);
+        return new ClaimNames(subject, tenantId, rolesPath, more, tenantShape);
     }
 }
