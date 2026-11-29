@@ -59,6 +59,7 @@ class DatastoreTransportGuardTest {
         assertDoesNotThrow(() -> DatastoreTransportGuard.mongo("m", "mongodb://h1/ogh?ssl=true", false));
         for (String bad : new String[] {"mongodb://h1/ogh", "mongodb://h1/ogh?tls=false", "mongodb+srv://h1/ogh?tls=false",
                 "mongodb://h1/ogh?tls=true&tlsAllowInvalidCertificates=true", "mongodb://h1/ogh?tls=true&tlsInsecure=true",
+                // transport:allow-cleartext this URL is the input of the test that the guard refuses it
                 "mongodb://h1/ogh?tls=true&tlsAllowInvalidHostnames=true", "http://h1/ogh"}) {
             refusal(() -> DatastoreTransportGuard.mongo("m", bad, false));
         }
@@ -71,6 +72,7 @@ class DatastoreTransportGuardTest {
         assertDoesNotThrow(() -> DatastoreTransportGuard.pulsar("p", "pulsar+ssl://broker:6651", false));
         assertDoesNotThrow(() -> DatastoreTransportGuard.pulsar("p", "https://broker:8443", false));
         refusal(() -> DatastoreTransportGuard.pulsar("p", "pulsar://broker:6650", false));
+        // transport:allow-cleartext this URL is the input of the test that the guard refuses it
         refusal(() -> DatastoreTransportGuard.pulsar("p", "http://broker:8080", false));
         refusal(() -> DatastoreTransportGuard.pulsar("p", "pulsar+ssl://broker:6651?allowInsecureConnection=true", false));
         assertDoesNotThrow(() -> DatastoreTransportGuard.https("idp", "https://idp.example/realms/x", false));

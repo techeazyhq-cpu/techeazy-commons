@@ -15,7 +15,12 @@
         "platform"
       ],
       "fhirIssueType": "structure",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "अनुरोध पढ़ा नहीं जा सका"
+        }
+      }
     },
     {
       "code": "invalid-parameter",
@@ -30,7 +35,12 @@
         "platform"
       ],
       "fhirIssueType": "invalid",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "पैरामीटर मान्य नहीं है"
+        }
+      }
     },
     {
       "code": "validation-failed",
@@ -45,7 +55,12 @@
         "platform"
       ],
       "fhirIssueType": "value",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "अनुरोध मान्य नहीं है"
+        }
+      }
     },
     {
       "code": "unauthenticated",
@@ -60,7 +75,12 @@
         "platform"
       ],
       "fhirIssueType": "login",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "साइन-इन आवश्यक है"
+        }
+      }
     },
     {
       "code": "invalid-token",
@@ -75,7 +95,12 @@
         "platform"
       ],
       "fhirIssueType": "security",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "टोकन मान्य नहीं है"
+        }
+      }
     },
     {
       "code": "forbidden",
@@ -90,7 +115,12 @@
         "platform"
       ],
       "fhirIssueType": "forbidden",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "अनुमति नहीं है"
+        }
+      }
     },
     {
       "code": "not-found",
@@ -105,7 +135,12 @@
         "platform"
       ],
       "fhirIssueType": "not-found",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "नहीं मिला"
+        }
+      }
     },
     {
       "code": "method-not-allowed",
@@ -120,7 +155,12 @@
         "platform"
       ],
       "fhirIssueType": "not-supported",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "यह तरीका अनुमत नहीं है"
+        }
+      }
     },
     {
       "code": "not-acceptable",
@@ -135,7 +175,12 @@
         "platform"
       ],
       "fhirIssueType": "not-supported",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "स्वीकार्य नहीं है"
+        }
+      }
     },
     {
       "code": "unsupported-media-type",
@@ -150,7 +195,12 @@
         "platform"
       ],
       "fhirIssueType": "not-supported",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "मीडिया प्रकार समर्थित नहीं है"
+        }
+      }
     },
     {
       "code": "conflict",
@@ -165,7 +215,12 @@
         "platform"
       ],
       "fhirIssueType": "conflict",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "परस्पर विरोधी बदलाव"
+        }
+      }
     },
     {
       "code": "request-replayed",
@@ -180,7 +235,12 @@
         "platform"
       ],
       "fhirIssueType": "duplicate",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "अनुरोध पहले ही उपयोग हो चुका है"
+        }
+      }
     },
     {
       "code": "rate-limit-exceeded",
@@ -195,7 +255,12 @@
         "platform"
       ],
       "fhirIssueType": "throttled",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "बहुत अधिक अनुरोध"
+        }
+      }
     },
     {
       "code": "quota-exceeded",
@@ -210,7 +275,12 @@
         "platform"
       ],
       "fhirIssueType": "throttled",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "सीमा पूरी हो चुकी है"
+        }
+      }
     },
     {
       "code": "dependency-unavailable",
@@ -225,7 +295,12 @@
         "platform"
       ],
       "fhirIssueType": "transient",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "आवश्यक सेवा उपलब्ध नहीं है"
+        }
+      }
     },
     {
       "code": "purpose-required",
@@ -240,7 +315,12 @@
         "platform"
       ],
       "fhirIssueType": "required",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "उपयोग का उद्देश्य नहीं बताया गया"
+        }
+      }
     },
     {
       "code": "purpose-invalid",
@@ -255,7 +335,12 @@
         "platform"
       ],
       "fhirIssueType": "value",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "उपयोग का उद्देश्य मान्य नहीं है"
+        }
+      }
     },
     {
       "code": "consent-denied",
@@ -270,7 +355,12 @@
         "platform"
       ],
       "fhirIssueType": "forbidden",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "सहमति इसकी अनुमति नहीं देती"
+        }
+      }
     },
     {
       "code": "consent-unavailable",
@@ -285,7 +375,12 @@
         "platform"
       ],
       "fhirIssueType": "transient",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "सहमति की जाँच नहीं हो सकी"
+        }
+      }
     },
     {
       "code": "access-unavailable",
@@ -300,7 +395,12 @@
         "platform"
       ],
       "fhirIssueType": "transient",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "पहुँच की जाँच नहीं हो सकी"
+        }
+      }
     },
     {
       "code": "payload-too-large",
@@ -315,7 +415,12 @@
         "platform"
       ],
       "fhirIssueType": "too-long",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "अनुरोध बहुत बड़ा है"
+        }
+      }
     },
     {
       "code": "request-timeout",
@@ -330,7 +435,12 @@
         "platform"
       ],
       "fhirIssueType": "timeout",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "अनुरोध में बहुत समय लगा"
+        }
+      }
     },
     {
       "code": "internal-error",
@@ -345,7 +455,12 @@
         "platform"
       ],
       "fhirIssueType": "exception",
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "translations": {
+        "hi": {
+          "title": "कुछ गड़बड़ हो गई"
+        }
+      }
     },
     {
       "code": "TZ-ERRDICT-UNLISTED",
