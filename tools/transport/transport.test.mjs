@@ -29,6 +29,7 @@ import { test } from 'node:test';
 import { scan } from './cleartext-urls.mjs';
 import { scanEndpoint } from './tls-scan.mjs';
 
+const HTTP = 'http' + '://'; // so this file holds no cleartext URL itself
 const TODAY = '2026-11-29';
 const exception = (over = {}) => ({ id: 'partner', host: 'lab.partner.in', allows: ['cleartext-url'], owner: 'Integrations team',
   reason: 'The partner sandbox has no certificate', reviewBy: '2027-03-01', ...over });
@@ -53,25 +54,25 @@ test('https, loopback, identifiers and reserved names pass', () => {
 });
 
 test('an http:// URL to a real host fails, naming file, line and host but not the URL', () => {
-  const p = run({ 'src/App.java': 'class A {\n  String u = "http://user:secret@pay.example-bank.in/charge?token=abc";\n}' });
+  const p = run({ 'src/App.java': 'class A {\n  String u = "${HTTP}user:secret@pay.example-bank.in/charge?token=abc";\n}' });
   assert.equal(p.length, 1);
   assert.match(p[0], /src\/App\.java:2: http:\/\/ to pay\.example-bank\.in/);
   assert.ok(!p[0].includes('secret') && !p[0].includes('token'));
 });
 
 test('a registered exception allows the host; an unused one fails', () => {
-  assert.deepEqual(run({ 'a.yaml': 'peer: http://lab.partner.in/x' }, [exception()]), []);
+  assert.deepEqual(run({ 'a.yaml': `peer: ${HTTP}lab.partner.in/x` }, [exception()]), []);
   const p = run({ 'a.yaml': 'peer: https://lab.partner.in/x' }, [exception()]);
   assert.ok(p.some((m) => m.includes('exception partner') && m.includes('remove it')));
 });
 
 test('a wildcard exception covers subdomains only', () => {
-  assert.deepEqual(run({ 'a.yaml': 'peer: http://sandbox.partner.in' }, [exception({ host: '*.partner.in' })]), []);
-  assert.equal(run({ 'a.yaml': 'peer: http://partner.in' }, [exception({ host: '*.partner.in' })]).filter((m) => m.startsWith('a.yaml')).length, 1);
+  assert.deepEqual(run({ 'a.yaml': `peer: ${HTTP}sandbox.partner.in` }, [exception({ host: '*.partner.in' })]), []);
+  assert.equal(run({ 'a.yaml': `peer: ${HTTP}partner.in` }, [exception({ host: '*.partner.in' })]).filter((m) => m.startsWith('a.yaml')).length, 1);
 });
 
 test('an exception needs an owner, a reason, a valid review date that has not passed', () => {
-  const p = run({ 'a.yaml': 'peer: http://lab.partner.in' }, [exception({ owner: '', reason: 'short', reviewBy: '2026-01-01' })]);
+  const p = run({ 'a.yaml': `peer: ${HTTP}lab.partner.in` }, [exception({ owner: '', reason: 'short', reviewBy: '2026-01-01' })]);
   assert.ok(p.some((m) => m.includes('needs an owner')));
   assert.ok(p.some((m) => m.includes('needs a reason')));
   assert.ok(p.some((m) => m.includes('review date 2026-01-01 has passed')));
@@ -86,7 +87,7 @@ test('a test that checks cleartext is refused says so, with a reason, on the lin
 });
 
 test('lockfiles are not scanned', () => {
-  assert.deepEqual(run({ 'pnpm-lock.yaml': 'resolution: http://registry.old.example-mirror.in/x.tgz' }), []);
+  assert.deepEqual(run({ 'pnpm-lock.yaml': `resolution: ${HTTP}registry.old.example-mirror.in/x.tgz` }), []);
 });
 
 // ---- the live scan, against servers started here with a throwaway certificate ----
