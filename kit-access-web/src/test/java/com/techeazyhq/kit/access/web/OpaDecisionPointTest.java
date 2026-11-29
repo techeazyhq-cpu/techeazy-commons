@@ -81,6 +81,7 @@ class OpaDecisionPointTest {
         for (String ok : new String[] {"http://localhost:8181", "http://127.0.0.1:8181", "https://opa.internal"}) {
             opa(ok, HttpStatus.OK, "{}");
         }
+        // transport:allow-cleartext these URLs are the input of the test that the client refuses them
         for (String bad : new String[] {"http://opa.internal:8181", "http://10.0.0.5:8181", "ftp://localhost", "opa.internal"}) {
             assertThrows(IllegalArgumentException.class, () -> opa(bad, HttpStatus.OK, "{}"), bad);
         }

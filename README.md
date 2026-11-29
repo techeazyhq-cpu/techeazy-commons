@@ -61,7 +61,21 @@ Requires JDK 21 and, for the tools, Node 20 or newer. Docker is needed only for 
 ./gradlew build                                              # compile, test, javadoc and sources jars
 node --test tools/error-dictionary/error-dictionary.test.mjs
 node --test tools/contract/schema-compat.test.mjs
+node --test tools/transport/transport.test.mjs
 ```
+
+### Transport checks (`tools/transport`)
+
+The transport standard (TLS 1.2 or higher, HTTP/2, no cleartext) as two checks a product runs in CI, with one **exceptions register** for third-party peers that cannot comply yet.
+
+```bash
+node ../techeazy-commons/tools/transport/cleartext-urls.mjs --register docs/standards/transport-exceptions.json
+node ../techeazy-commons/tools/transport/tls-scan.mjs --endpoints transport-endpoints.json --register docs/standards/transport-exceptions.json
+```
+
+- `cleartext-urls.mjs` fails on any `http://` URL in a tracked file except loopback, reserved names, and identifiers (licence, XML and schema namespaces, FHIR and terminology systems). A test that checks cleartext is refused marks its line `transport:allow-cleartext <why>`. A finding names file, line and host, never the URL.
+- `tls-scan.mjs` scans running endpoints: TLS 1.2+, HTTP/2 by ALPN, a certificate that verifies and has 14+ days left, HSTS, TLS 1.0/1.1 refused (reported `unverified` if the scanner cannot offer them), and a cleartext port that serves nothing (or only redirects).
+- The register (`{ exceptions: [{ id, host, allows, owner, reason, reviewBy }] }`): each entry needs an owner, a reason and a review date; an entry past its date fails, and a `cleartext-url` entry nothing uses any more fails, so the register only shrinks.
 
 ## Use it in a product
 

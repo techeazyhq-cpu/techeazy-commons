@@ -146,6 +146,7 @@ class OutboundHttpTest {
 
     @Test
     void aCleartextCallIsRefusedEvenToAnInternalHost() {
+        // transport:allow-cleartext this test asserts that a cleartext call is refused
         assertThrows(IllegalArgumentException.class, () -> client().get().uri("http://accounts.internal/api/x").retrieve()
                 .toBodilessEntity().contextWrite(ctx -> ctx.put(RequestContext.KEY, CALLER)).block());
         assertNull(sent.get());
