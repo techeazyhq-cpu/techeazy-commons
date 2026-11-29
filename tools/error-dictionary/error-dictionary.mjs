@@ -24,7 +24,12 @@
  *   - a code raised in the source but not listed, or raised with a status that differs from the dictionary's;
  *   - a problem URN built by hand instead of through Problems;
  *   - a released code that was renamed, removed or given another status (the baseline file);
- *   - a stale copy of the readable catalogue.
+ *   - a stale copy of the readable catalogue;
+ *   - a title or text that holds personal data (an e-mail address, a phone number, a long number) or a placeholder for a value
+ *     (a title is the same sentence every time);
+ *   - with "languages" in the config, a problem with no title in one of those languages (translations.<lang>.title, in the
+ *     script of the language);
+ *   - a stale TypeScript file or OpenAPI fragment, when the config asks for them.
  * A listed code that nothing raises is a warning, or a failure with --strict (a product seeds codes ahead of features).
  *
  *   node error-dictionary.mjs --config error-dictionary.config.json            # check
@@ -33,7 +38,8 @@
  *
  * Config (paths relative to the config file's folder):
  *   { "product": "acme", "dictionaries": ["..."], "sourceRoots": ["backend"], "services": ["acme-ref-svc"],
- *     "logPrefix": "ACME", "docOutput": "docs/errors/error-dictionary.md", "baseline": "docs/errors/released-codes.json" }
+ *     "logPrefix": "ACME", "docOutput": "docs/errors/error-dictionary.md", "baseline": "docs/errors/released-codes.json",
+ *     "languages": ["hi"], "tsOutput": "docs/errors/error-codes.ts", "openapiOutput": "docs/errors/error-codes.openapi.yaml" }
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -60,6 +66,18 @@ export function parseArgs(argv) {
   }
   return args;
 }
+
+/** The script each supported language is written in; a title in another script is a copy of the English one. */
+const SCRIPTS = { hi: /[ऀ-ॿ]/, mr: /[ऀ-ॿ]/, ta: /[஀-௿]/, te: /[ఀ-౿]/, bn: /[ঀ-৿]/,
+  gu: /[઀-૿]/, kn: /[ಀ-೿]/, ml: /[ഀ-ൿ]/, pa: /[਀-੿]/ };
+/** What must never be in a dictionary text: contact data or identifiers, and a placeholder where a value would go. */
+const PERSONAL = [
+  [/[\w.+-]+@[\w-]+\.[\w.-]+/, 'an e-mail address'],
+  [/(?<![\w-])(?:\+?\d[\d\s-]{8,}\d)(?![\w-])/, 'a phone or identity number'],
+  [/\b\d{8,}\b/, 'a long number'],
+  [/\b[A-Z]{5}\d{4}[A-Z]\b/, 'a PAN-like identifier'],
+];
+const PLACEHOLDER = /\{[^}]*\}|%[sd]|\$\{|<[^>]+>/;
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
@@ -98,6 +116,21 @@ export function check(config, root) {
         if (typeof e[field] !== 'string' || e[field].trim() === '') fail(`${where}: ${field} is empty`);
       }
       if (e.title && (e.title.length > 60 || /[.]$/.test(e.title))) fail(`${where}: the title is at most 60 characters and has no full stop`);
+      if (e.title && PLACEHOLDER.test(e.title)) fail(`${where}: the title is the same sentence every time, with no placeholder for a value`);
+      const texts = [['title', e.title], ['description', e.description], ['action', e.action],
+        ...Object.entries(e.translations ?? {}).map(([l, t]) => [`translations.${l}.title`, t?.title])];
+      for (const [field, text] of texts) {
+        const hit = typeof text === 'string' ? PERSONAL.find(([re]) => re.test(text)) : undefined;
+        if (hit) fail(`${where}: ${field} holds ${hit[1]}; a dictionary text carries no personal data`);
+      }
+      for (const lang of config.languages ?? []) {
+        if (e.kind !== 'problem') continue;
+        const t = e.translations?.[lang]?.title;
+        if (typeof t !== 'string' || t.trim() === '') { fail(`${where}: no ${lang} title (translations.${lang}.title)`); continue; }
+        if (t.length > 60 || /[.]$/.test(t)) fail(`${where}: the ${lang} title is at most 60 characters and has no full stop`);
+        if (SCRIPTS[lang] && !SCRIPTS[lang].test(t)) fail(`${where}: the ${lang} title is not written in the script of the language`);
+        if (PLACEHOLDER.test(t)) fail(`${where}: the ${lang} title has a placeholder for a value`);
+      }
       if (e.description && !/[.]$/.test(e.description)) fail(`${where}: the description ends in a full stop`);
       if (e.action && !/[.]$/.test(e.action)) fail(`${where}: the action ends in a full stop`);
       if (!Array.isArray(e.raisedBy) || e.raisedBy.length === 0) fail(`${where}: raisedBy names the services that raise it`);
@@ -184,6 +217,49 @@ export function check(config, root) {
   return { problems, warnings, entries, rendered: render(entries, config) };
 }
 
+const HEADER_LINES = ['Copyright 2026 Vasantha Kumar', '', 'Licensed under the Apache License, Version 2.0 (the "License");',
+  'you may not use this file except in compliance with the License.', 'You may obtain a copy of the License at', '',
+  '    http://www.apache.org/licenses/LICENSE-2.0', '', 'Unless required by applicable law or agreed to in writing, software',
+  'distributed under the License is distributed on an "AS IS" BASIS,', 'WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.',
+  'See the License for the specific language governing permissions and', 'limitations under the License.', '',
+  '@author Vasantha Kumar <vasantha.kumar@hotmail.com>', '',
+  'Generated by tools/error-dictionary from the dictionaries. Do not edit by hand: edit the dictionary and regenerate.'];
+
+const q = (s) => `'${String(s).replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
+
+/** The problem codes as TypeScript: a union type, and for each code its status, category, retry flag and titles. */
+export function renderTypeScript(entries, config) {
+  const problems = entries.filter((e) => e.kind === 'problem').sort((a, b) => a.code.localeCompare(b.code));
+  const langs = ['en', ...(config.languages ?? [])];
+  const out = ['/*', ...HEADER_LINES.map((l) => (l ? ` * ${l}` : ' *')), ' */', ''];
+  out.push(`/** The API problem codes of ${config.product}: the stable names to write logic against, never the title or the detail. */`);
+  out.push(`export type ErrorCode =`, ...problems.map((e, i) => `  | ${q(e.code)}${i === problems.length - 1 ? ';' : ''}`), '');
+  out.push(`export type ErrorLanguage = ${langs.map(q).join(' | ')};`, '');
+  out.push('export interface ErrorInfo {', '  readonly status: number;', '  readonly category: string;', '  readonly retryable: boolean;',
+    '  readonly title: Readonly<Record<ErrorLanguage, string>>;', '}', '');
+  out.push('export const ERRORS: Readonly<Record<ErrorCode, ErrorInfo>> = {');
+  for (const e of problems) {
+    const titles = langs.map((l) => `${l}: ${q(l === 'en' ? e.title : e.translations[l].title)}`).join(', ');
+    out.push(`  ${q(e.code)}: { status: ${e.status}, category: ${q(e.category)}, retryable: ${e.retryable}, title: { ${titles} } },`);
+  }
+  out.push('};', '', '/** The title of a code in a language, falling back to English. */',
+    'export function errorTitle(code: ErrorCode, language: ErrorLanguage = \'en\'): string {', '  return ERRORS[code].title[language] ?? ERRORS[code].title.en;', '}', '');
+  return out.join('\n');
+}
+
+/** An OpenAPI fragment: the schema of the `code` of a problem, with every code and its meaning, to reference from a service's contract. */
+export function renderOpenApi(entries, config) {
+  const problems = entries.filter((e) => e.kind === 'problem').sort((a, b) => a.code.localeCompare(b.code));
+  const out = [...HEADER_LINES.map((l) => (l ? `# ${l}` : '#')), '',
+    `# The problem codes of ${config.product}. Reference it from a contract: $ref: 'error-codes.openapi.yaml#/components/schemas/ErrorCode'`,
+    'components:', '  schemas:', '    ErrorCode:', '      type: string', '      description: The stable code of an RFC 9457 problem. Write logic against it, never against the title or the detail.', '      enum:'];
+  for (const e of problems) out.push(`        - ${e.code}`);
+  out.push('      x-error-codes:');
+  for (const e of problems) out.push(`        ${e.code}: { status: ${e.status}, category: ${e.category}, retryable: ${e.retryable} }`);
+  out.push('');
+  return out.join('\n');
+}
+
 const esc = (s) => String(s).replaceAll('|', '\\|');
 const heading = (c) => c[0].toUpperCase() + c.slice(1).replace('-', ' ');
 
@@ -239,6 +315,15 @@ function main() {
     if (args.write) { mkdirSync(dirname(doc), { recursive: true }); writeFileSync(doc, result.rendered); }
     else if (!existsSync(doc) || readFileSync(doc, 'utf8').replaceAll('\r\n', '\n') !== result.rendered) {
       problems.push(`${relative(root, doc)} is out of date. Run with --write`);
+    }
+  }
+  for (const [key, make] of [['tsOutput', renderTypeScript], ['openapiOutput', renderOpenApi]]) {
+    if (!config[key]) continue;
+    const file = resolve(root, config[key]);
+    const text = make(result.entries, config);
+    if (args.write) { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, text); }
+    else if (!existsSync(file) || readFileSync(file, 'utf8').replaceAll('\r\n', '\n') !== text) {
+      problems.push(`${relative(root, file)} is out of date. Run with --write`);
     }
   }
   if (args.freeze && config.baseline) {
