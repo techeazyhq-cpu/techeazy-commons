@@ -144,6 +144,53 @@ class ClaimsParserTest {
         }
     }
 
+    // ---- a token is for exactly one tenant (a claim that lists the user's tenants, such as Keycloak's organization) -----------
+
+    private static final String OTHER = "22222222-2222-4222-8222-222222222222";
+    private static final ClaimNames ORG = ClaimNames.defaults().tenantFromExactlyOne("organization");
+
+    private static Map<String, Object> orgToken(Object organization) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("sub", "user-1");
+        m.put("organization", organization);
+        return m;
+    }
+
+    private static String orgInvalid(Object organization) {
+        return assertInstanceOf(ClaimsParser.Invalid.class, ClaimsParser.parse(orgToken(organization), ORG)).code();
+    }
+
+    @Test
+    void aClaimThatListsOneTenantIsThatTenantInEveryShapeAnIdentityProviderUses() {
+        for (Object one : new Object[] {List.of(TENANT), Set.of(TENANT), TENANT, Map.of(TENANT, Map.of("id", "x"))}) {
+            assertEquals(UUID.fromString(TENANT),
+                    assertInstanceOf(ClaimsParser.Valid.class, ClaimsParser.parse(orgToken(one), ORG)).claims().tenantId(), String.valueOf(one));
+        }
+    }
+
+    @Test
+    void aClaimThatListsSeveralTenantsIsRefusedAndNeverPicked() {
+        assertEquals("several-tenants", orgInvalid(List.of(TENANT, OTHER)));
+        assertEquals("several-tenants", orgInvalid(Map.of(TENANT, Map.of(), OTHER, Map.of())));
+        assertEquals("several-tenants", orgInvalid(List.of(TENANT, TENANT + "x")));
+    }
+
+    @Test
+    void aClaimThatListsNoTenantOrABadOneIsRefused() {
+        assertEquals("no-tenant", orgInvalid(List.of()));
+        assertEquals("no-tenant", orgInvalid(Map.of()));
+        assertEquals("no-tenant", ClaimsParser.parse(Map.of("sub", "user-1"), ORG) instanceof ClaimsParser.Invalid i ? i.code() : "valid");
+        assertEquals("bad-tenant", orgInvalid(List.of("tenant-a")));
+        assertEquals("bad-tenant", orgInvalid(List.of(42)));
+        assertEquals("bad-tenant", orgInvalid(List.of(List.of(TENANT))));
+        assertEquals("bad-tenant", orgInvalid(42));
+    }
+
+    @Test
+    void thePlainShapeStillRefusesAListSoAnAttributeClaimIsNotMisread() {
+        assertEquals("bad-tenant", invalid(with("tenant_id", List.of(TENANT))));
+    }
+
     @Test
     void aSubjectIsMandatoryAndAPlainToken() {
         assertEquals("no-subject", invalid(without("sub")));
