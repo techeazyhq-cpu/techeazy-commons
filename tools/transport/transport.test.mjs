@@ -54,7 +54,7 @@ test('https, loopback, identifiers and reserved names pass', () => {
 });
 
 test('an http:// URL to a real host fails, naming file, line and host but not the URL', () => {
-  const p = run({ 'src/App.java': 'class A {\n  String u = "${HTTP}user:secret@pay.example-bank.in/charge?token=abc";\n}' });
+  const p = run({ 'src/App.java': `class A {\n  String u = "${HTTP}user:secret@pay.example-bank.in/charge?token=abc";\n}` });
   assert.equal(p.length, 1);
   assert.match(p[0], /src\/App\.java:2: http:\/\/ to pay\.example-bank\.in/);
   assert.ok(!p[0].includes('secret') && !p[0].includes('token'));
