@@ -26,7 +26,9 @@ import java.util.UUID;
 /**
  * The stronger tier of isolation (STD-DB-04, tier 2 and 3): a database of its own for a tenant, in the same cluster or another.
  * {@link TenantDocuments} is still used on top, so the tenant is checked on every call here too; a tenant moved to its own
- * database needs no change to the code that uses it.
+ * database needs no change to the code that uses it. The collections it hands out are bound to their tenant
+ * ({@link TenantDocuments#boundTo}): a call naming another tenant is refused, so nothing of tenant B is written into, or read
+ * through, tenant A's database. Create each tenant's collections with {@link MongoSchema#ensure} on {@link #of}.
  */
 public final class TenantDatabases {
 
@@ -47,7 +49,8 @@ public final class TenantDatabases {
         return client.getDatabase(prefix + "_" + Objects.requireNonNull(tenant, "tenant").toString().replace("-", ""));
     }
 
+    /** One collection of the tenant's own database, bound to that tenant. */
     public TenantDocuments documents(UUID tenant, String collection) {
-        return new TenantDocuments(of(tenant).getCollection(collection));
+        return TenantDocuments.boundTo(of(tenant).getCollection(collection), tenant);
     }
 }

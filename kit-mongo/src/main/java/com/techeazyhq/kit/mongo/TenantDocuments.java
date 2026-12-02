@@ -41,6 +41,9 @@ import reactor.core.publisher.Mono;
  *   <li>Field names are plain: no {@code $}, no {@code .}, and the library's own names ({@code tenantId}, {@code id},
  *       {@code v}, {@code _id}) cannot be set by a caller.</li>
  *   <li>{@link #upsertIfNewer} writes a read model idempotently: a stale or repeated version changes nothing.</li>
+ *   <li>A collection in a tenant's own database ({@link TenantDatabases}) is <b>bound</b> to that tenant: a call that names any
+ *       other tenant is refused before it reaches the database, so a mistake cannot write one tenant's document into another
+ *       tenant's database, or read through it.</li>
  * </ul>
  * Create the collection with {@link MongoSchema#ensure} so the database itself also refuses a document without a tenant.
  */
@@ -55,9 +58,26 @@ public final class TenantDocuments {
     private static final String[] FORBIDDEN_OPERATORS = {"$where", "$function", "$accumulator"};
 
     private final MongoCollection<Document> collection;
+    /** The only tenant this collection serves, when it is in that tenant's own database; null for a shared collection. */
+    private final UUID owner;
 
+    /** A shared collection: documents of many tenants, each call scoped to the tenant it names. */
     public TenantDocuments(MongoCollection<Document> collection) {
+        this(collection, null);
+    }
+
+    private TenantDocuments(MongoCollection<Document> collection, UUID owner) {
         this.collection = Objects.requireNonNull(collection, "collection");
+        this.owner = owner;
+    }
+
+    /**
+     * A collection in the database of one tenant (the stronger tier, {@link TenantDatabases}): it serves that tenant only, and a call
+     * that names another is an {@link IllegalArgumentException}. The tenant is still stored on and filtered by in every document,
+     * so the validator, the indexes and the code are the same as for a shared collection.
+     */
+    public static TenantDocuments boundTo(MongoCollection<Document> collection, UUID tenant) {
+        return new TenantDocuments(collection, Objects.requireNonNull(tenant, "tenant"));
     }
 
     /** Adds a document for the tenant. A second document with the same id for the same tenant is an error. */
@@ -92,6 +112,7 @@ public final class TenantDocuments {
 
     /** The tenants that have at least one document, for maintenance that goes tenant by tenant. */
     public Flux<String> tenants() {
+        // a bound collection holds its own tenant only (every write is checked), so this lists at most that tenant
         return Flux.defer(() -> Flux.from(collection.distinct(TENANT, String.class)));
     }
 
@@ -142,8 +163,19 @@ public final class TenantDocuments {
 
     // ---- the one place a filter is built -----------------------------------------------------------------------------------------
 
-    private static Bson tenantFilter(UUID tenant) {
-        return Filters.eq(TENANT, Objects.requireNonNull(tenant, "tenant").toString());
+    private Bson tenantFilter(UUID tenant) {
+        return Filters.eq(TENANT, served(tenant).toString());
+    }
+
+    /** The tenant a call names, if this collection may serve it: always for a shared collection, only its owner for a bound one. */
+    private UUID served(UUID tenant) {
+        Objects.requireNonNull(tenant, "tenant");
+        if (owner != null && !owner.equals(tenant)) {
+            // a programming error, never a caller's: the tenant comes from the verified token and the database was chosen by it.
+            // The message names neither tenant.
+            throw new IllegalArgumentException("this collection is in another tenant's database");
+        }
+        return tenant;
     }
 
     private Bson scoped(UUID tenant, Bson filter) {
@@ -166,7 +198,7 @@ public final class TenantDocuments {
         return id;
     }
 
-    private static Document document(UUID tenant, String id, long version, Map<String, Object> fields) {
+    private Document document(UUID tenant, String id, long version, Map<String, Object> fields) {
         Document document = new Document();
         for (Map.Entry<String, Object> field : fields.entrySet()) {
             String name = field.getKey();
@@ -176,7 +208,7 @@ public final class TenantDocuments {
             }
             document.put(name, field.getValue());
         }
-        document.put(TENANT, Objects.requireNonNull(tenant, "tenant").toString());
+        document.put(TENANT, served(tenant).toString());
         document.put(ID, checkedId(id));
         document.put(VERSION, version);
         return document;

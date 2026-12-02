@@ -210,7 +210,8 @@ class MongoIsolationTest {
         b.insert(B, "i-1", Map.of("name", "B's")).block();
 
         assertEquals("A's", a.findById(A, "i-1").block().getString("name"));
-        assertNull(a.findById(B, "i-1").block(), "another tenant's id on this tenant's database finds nothing");
+        assertThrows(IllegalArgumentException.class, () -> a.findById(B, "i-1"), "this tenant's database refuses another tenant");
+        assertThrows(IllegalArgumentException.class, () -> a.insert(B, "i-2", Map.of("name", "B's in A's database")));
         assertTrue(databases.of(A).getName().startsWith("ogh_t_"));
         assertFalse(databases.of(A).getName().equals(databases.of(B).getName()));
         assertThrows(IllegalArgumentException.class, () -> new TenantDatabases(client, "Bad Prefix"));
