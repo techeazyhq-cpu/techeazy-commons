@@ -21,6 +21,8 @@ package com.techeazyhq.kit.resourceserver;
 import java.net.URI;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -34,7 +36,8 @@ import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
  * What makes a bearer token acceptable to a service: a signature that verifies against the identity provider's keys (RS256 only: a
  * token signed with {@code none} or a symmetric algorithm is refused), a lifetime that has not ended (with 30 seconds of clock
  * skew, no more), an {@code iss} that is exactly the configured issuer, and an {@code aud} that contains the service's own
- * audience. A token that fails any of them is a 401.
+ * audience. A token that fails any of them is a 401. A service can also require how the person signed in (the {@code amr} methods,
+ * for example a second factor): a token that is good but whose sign-in was weaker is refused as {@code insufficient_user_authentication}.
  *
  * <p>{@link #require} is called at start-up: a service not told its issuer and its audience does not start, so a deployment can
  * never run with the check missing (an empty setting was the default before).
@@ -68,24 +71,46 @@ public final class TokenValidation {
 
     /** The checks on a verified token: time, issuer (exact) and audience. */
     public static OAuth2TokenValidator<Jwt> validator(String issuer, String audience) {
+        return validator(issuer, audience, Set.of());
+    }
+
+    /**
+     * As {@link #validator(String, String)}, and the person signed in with every one of {@code methods} ({@code amr}, for example
+     * {@code otp}): see {@link AuthenticationMethodValidator}. No methods, no such check.
+     */
+    public static OAuth2TokenValidator<Jwt> validator(String issuer, String audience, Set<String> methods) {
         require(issuer, audience);
-        return new DelegatingOAuth2TokenValidator<>(new JwtTimestampValidator(CLOCK_SKEW), JwtValidators.createDefaultWithIssuer(issuer.strip()),
-                new AudienceValidator(audience));
+        List<OAuth2TokenValidator<Jwt>> checks = new ArrayList<>(List.of(new JwtTimestampValidator(CLOCK_SKEW),
+                JwtValidators.createDefaultWithIssuer(issuer.strip()), new AudienceValidator(audience)));
+        if (!methods.isEmpty()) {
+            checks.add(new AuthenticationMethodValidator(methods));
+        }
+        return new DelegatingOAuth2TokenValidator<>(checks);
     }
 
     /** The decoder of a service: keys fetched from the identity provider on the first token, then the checks above. */
     public static ReactiveJwtDecoder decoder(String jwkSetUri, String issuer, String audience) {
+        return decoder(jwkSetUri, issuer, audience, Set.of());
+    }
+
+    /** As {@link #decoder(String, String, String)}, also requiring the authentication methods {@code methods} ({@code amr}). */
+    public static ReactiveJwtDecoder decoder(String jwkSetUri, String issuer, String audience, Set<String> methods) {
         require(issuer, audience);
         NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder.withJwkSetUri(jwkSetUri).build();
-        decoder.setJwtValidator(validator(issuer, audience));
+        decoder.setJwtValidator(validator(issuer, audience, methods));
         return decoder;
     }
 
     /** As {@link #decoder(String, String, String)} for one known key, for tests. */
     public static ReactiveJwtDecoder decoder(RSAPublicKey key, String issuer, String audience) {
+        return decoder(key, issuer, audience, Set.of());
+    }
+
+    /** As {@link #decoder(String, String, String, Set)} for one known key, for tests. */
+    public static ReactiveJwtDecoder decoder(RSAPublicKey key, String issuer, String audience, Set<String> methods) {
         require(issuer, audience);
         NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder.withPublicKey(key).build();
-        decoder.setJwtValidator(validator(issuer, audience));
+        decoder.setJwtValidator(validator(issuer, audience, methods));
         return decoder;
     }
 }
