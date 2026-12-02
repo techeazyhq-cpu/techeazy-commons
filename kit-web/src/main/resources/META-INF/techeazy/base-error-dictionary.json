@@ -163,6 +163,38 @@
       }
     },
     {
+      "code": "insufficient-authentication",
+      "kind": "problem",
+      "status": 401,
+      "category": "authentication",
+      "title": "Stronger sign-in needed",
+      "description": "The token is valid, but the sign-in behind it did not use a method this service requires, such as a second factor.",
+      "action": "Sign in again with your second factor.",
+      "retryable": false,
+      "raisedBy": [
+        "platform"
+      ],
+      "fhirIssueType": "security",
+      "since": "0.1.0",
+      "translations": {
+        "ta": {
+          "title": "வலுவான உள்நுழைவு தேவை"
+        },
+        "ml": {
+          "title": "കൂടുതൽ ശക്തമായ സൈൻ-ഇൻ ആവശ്യമാണ്"
+        },
+        "te": {
+          "title": "బలమైన సైన్-ఇన్ అవసరం"
+        },
+        "kn": {
+          "title": "ಹೆಚ್ಚು ಬಲವಾದ ಸೈನ್-ಇನ್ ಅಗತ್ಯವಿದೆ"
+        },
+        "hi": {
+          "title": "मज़बूत साइन-इन आवश्यक है"
+        }
+      }
+    },
+    {
       "code": "forbidden",
       "kind": "problem",
       "status": 403,
