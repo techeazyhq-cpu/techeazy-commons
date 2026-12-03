@@ -11,6 +11,13 @@
     "./components.css": "./src/components.css",
     "./contrast-check": "./tools/contrast-check.mjs"
   },
+  "files": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "src/*.css",
+    "!src/**/*.test.ts",
+    "tools"
+  ],
   "scripts": {
     "check": "tsc -p .",
     "test": "vitest run src",

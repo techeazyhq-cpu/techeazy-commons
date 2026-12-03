@@ -24,7 +24,7 @@
  *
  *   node tools/contrast-check.mjs [product.css ...]        exits 1 on any problem
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -114,7 +114,8 @@ export function check(cssTexts) {
   return problems;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// run as a command, also through a product's node_modules link (the entry path is the link, this module's URL its target)
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const files = [TOKENS, ...process.argv.slice(2)];
   const problems = check(files.map((f) => readFileSync(f, 'utf8')));
   if (problems.length) {
