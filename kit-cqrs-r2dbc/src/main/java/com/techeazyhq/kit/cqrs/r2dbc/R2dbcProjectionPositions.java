@@ -27,13 +27,16 @@ import reactor.core.publisher.Mono;
 /**
  * The PostgreSQL {@link ProjectionPositions}. Use it with a projection stored in the same database and the runner's
  * {@code atomically} set to {@code TransactionalOperator::transactional}, so the projection row and its position commit together.
+ * The positions carry the tenant of each aggregate and are read and written across tenants, in the relay scope ({@link CqrsSchema}).
  */
 public final class R2dbcProjectionPositions implements ProjectionPositions {
 
     private final DatabaseClient db;
+    private final RelayScope relay;
 
     public R2dbcProjectionPositions(DatabaseClient db) {
         this.db = Objects.requireNonNull(db, "db");
+        this.relay = new RelayScope(db);
     }
 
     @Override
@@ -42,7 +45,8 @@ public final class R2dbcProjectionPositions implements ProjectionPositions {
                 SELECT version FROM cqrs_projection_position
                 WHERE projection = :p AND tenant_id = :t AND aggregate_type = :at AND aggregate_id = :ai
                 """).bind("p", projection).bind("t", key.tenantId()).bind("at", key.aggregateType()).bind("ai", key.aggregateId())
-                .map((row, meta) -> row.get("version", Long.class)).one().defaultIfEmpty(0L);
+                .map((row, meta) -> row.get("version", Long.class)).one().defaultIfEmpty(0L)
+                .as(relay::one);
     }
 
     @Override
@@ -69,13 +73,15 @@ public final class R2dbcProjectionPositions implements ProjectionPositions {
                         INSERT INTO cqrs_projection_state (projection, last_sequence, built_with) VALUES (:p, :s, :b)
                         ON CONFLICT (projection) DO UPDATE SET last_sequence = GREATEST(cqrs_projection_state.last_sequence, :s), built_with = :b
                         """).bind("p", projection).bind("s", sequence).bind("b", projectionVersion).fetch().rowsUpdated())
-                .then();
+                .then()
+                .as(relay::one);
     }
 
     @Override
     public Mono<Void> reset(String projection) {
         return db.sql("DELETE FROM cqrs_projection_position WHERE projection = :p").bind("p", projection).fetch().rowsUpdated()
                 .then(db.sql("DELETE FROM cqrs_projection_state WHERE projection = :p").bind("p", projection).fetch().rowsUpdated())
-                .then();
+                .then()
+                .as(relay::one);
     }
 }
