@@ -66,6 +66,29 @@ class SessionSettingRuleTest {
     }
 
     @Test
+    void commentsAreNotCodeAndTheLineOfAFindingAfterThemIsKept() throws Exception {
+        Files.writeString(root.resolve("Commented.java"), """
+                /**
+                 * Lasts for the transaction only: {@code set_config(..., true)}, so when a request set app.tenant_id it ends with it.
+                 */
+                class Commented {
+                    // the old code did set_config('app.tenant_id', :t, false); never again
+                    String a = "SELECT set_config('app.tenant_id', :tenant, false)";
+                }
+                """);
+        Files.writeString(root.resolve("V2__commented.sql"), """
+                -- a transaction sees a tenant's rows when it set app.tenant_id to that tenant
+                /* or when it set app.scope to 'relay' */
+                SELECT 1;
+                """);
+
+        List<String> found = SessionSettingRule.violations(root);
+
+        assertEquals(1, found.size(), found.toString());
+        assertTrue(found.get(0).endsWith("Commented.java:6 set_config without true (a session-level setting)"), found.get(0));
+    }
+
+    @Test
     void aMissingRootIsNothingToCheck() {
         assertEquals(List.of(), SessionSettingRule.violations(root.resolve("absent")));
     }

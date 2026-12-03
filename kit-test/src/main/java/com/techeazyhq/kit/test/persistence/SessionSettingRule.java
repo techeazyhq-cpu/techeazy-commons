@@ -32,7 +32,8 @@ import java.util.stream.Stream;
  * A setting that decides what a connection may see (the tenant, a scope) is set for the <b>transaction</b>, never for the session:
  * {@code set_config(name, value, true)}, or {@code SET LOCAL}. A session-level setting stays on the connection when the pool hands it to
  * the next request, which then runs as the previous request's tenant. This rule finds, in the main sources, every {@code set_config}
- * whose third argument is not the literal {@code true}, and every {@code SET} of a custom setting that is not {@code SET LOCAL}.
+ * whose third argument is not the literal {@code true}, and every {@code SET} of a custom setting that is not {@code SET LOCAL}. Comments
+ * are not code: block comments, Java comment lines and SQL {@code --} comments are left out before the search, line numbers kept.
  */
 public final class SessionSettingRule {
 
@@ -62,7 +63,7 @@ public final class SessionSettingRule {
     }
 
     private static void scan(Path file, List<String> found) throws IOException {
-        String text = Files.readString(file);
+        String text = withoutComments(Files.readString(file), file.toString().endsWith(".sql"));
         Matcher call = SET_CONFIG.matcher(text);
         while (call.find()) {
             String[] args = call.group(1).split(",");
@@ -74,6 +75,29 @@ public final class SessionSettingRule {
         while (set.find()) {
             found.add(file + ":" + line(text, set.start()) + " SET " + set.group(1) + " without LOCAL (a session-level setting)");
         }
+    }
+
+    private static final Pattern BLOCK_COMMENT = Pattern.compile("/\\*.*?\\*/", Pattern.DOTALL);
+
+    /** The text with its comments blanked out and every line break kept, so a finding still names its line. */
+    static String withoutComments(String text, boolean sql) {
+        Matcher block = BLOCK_COMMENT.matcher(text);
+        StringBuilder out = new StringBuilder();
+        while (block.find()) {
+            block.appendReplacement(out, Matcher.quoteReplacement(block.group().replaceAll("[^\n]", " ")));
+        }
+        block.appendTail(out);
+        StringBuilder lines = new StringBuilder();
+        for (String line : out.toString().split("\n", -1)) {
+            if (sql) {
+                int dash = line.indexOf("--");
+                lines.append(dash < 0 ? line : line.substring(0, dash));
+            } else {
+                lines.append(line.strip().startsWith("//") ? "" : line);
+            }
+            lines.append('\n');
+        }
+        return lines.substring(0, lines.length() - 1);
     }
 
     private static int line(String text, int index) {
