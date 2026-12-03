@@ -67,7 +67,7 @@ const EXCLUDED = [
   /^gradlew(\.bat)?$/,
   /^gradle\/wrapper\//,
   /pnpm-lock\.yaml$/,
-  /\/db\/migration\/[^/]+\.sql$/,
+  /\/db\/migration\/([^/]+\/)?[^/]+\.sql$/, // also one folder per database vendor, db/migration/{vendor}
   /^\.claude\//,
   /^\.idea\//,
 ];
