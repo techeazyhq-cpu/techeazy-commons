@@ -26,6 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.techeazyhq.kit.claims.Claims;
+import com.techeazyhq.kit.claims.PlatformClaims;
+import com.techeazyhq.kit.requestcontext.PlatformContext;
 import com.techeazyhq.kit.requestcontext.RequestContext;
 import java.time.Duration;
 import java.util.List;
@@ -139,6 +141,25 @@ class RateLimitWebFilterTest {
         RateLimitWebFilter filter = filter(new Limit(1000, 1000), new Limit(1, 1));
         call(filter, as(A, "u1"), "/api/x");
         return filter;
+    }
+
+    @Test
+    void aPlatformCallerHasABucketOfItsOwnAtTheCallerLimitAndSlowsNoTenant() {
+        RateLimitWebFilter filter = filter(new Limit(1000, 1000), new Limit(2, 1));
+        PlatformContext operator = new PlatformContext("corr-1", "token", new PlatformClaims("op-1", Set.of("platform_admin")));
+        for (int i = 0; i < 2; i++) {
+            assertFalse(refused(callAsPlatform(filter, operator)));
+        }
+
+        assertTrue(refused(callAsPlatform(filter, operator)), "an operator is limited too");
+        assertFalse(refused(callAsPlatform(filter, new PlatformContext("c", "t", new PlatformClaims("op-2", Set.of())))), "another operator is not");
+        assertFalse(refused(call(filter, as(A, "op-1"), "/api/x")), "a tenant's caller of the same name is not");
+    }
+
+    private MockServerWebExchange callAsPlatform(RateLimitWebFilter filter, PlatformContext context) {
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/x").header("X-Correlation-Id", "corr-1"));
+        filter.filter(exchange, chain).contextWrite(c -> c.put(PlatformContext.KEY, context)).block();
+        return exchange;
     }
 
     @Test
