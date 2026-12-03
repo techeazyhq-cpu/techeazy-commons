@@ -63,6 +63,21 @@ public abstract class LayeredArchitectureTest {
                 + String.join("\n  ", violations));
     }
 
+    /**
+     * The service is free of any one database vendor ({@link VendorNeutralPersistenceRule}): database code lives only in
+     * {@code <base>.infra.<vendor>} adapter packages (or the composition root, which wires them), and no vendor adapter depends
+     * on another.
+     */
+    @Test
+    void databaseCodeLivesOnlyInVendorAdapters() {
+        JavaClasses importedClasses = new ClassFileImporter().importPackages(basePackage());
+
+        java.util.List<String> violations = VendorNeutralPersistenceRule.violations(importedClasses, basePackage());
+
+        org.junit.jupiter.api.Assertions.assertTrue(violations.isEmpty(), "Database code outside its vendor adapter:\n  "
+                + String.join("\n  ", violations));
+    }
+
     @Test
     void respectsCleanArchitectureLayering() {
         JavaClasses importedClasses = new ClassFileImporter().importPackages(basePackage());
