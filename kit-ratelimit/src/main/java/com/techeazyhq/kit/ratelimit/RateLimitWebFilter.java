@@ -18,6 +18,7 @@
 
 package com.techeazyhq.kit.ratelimit;
 
+import com.techeazyhq.kit.requestcontext.PlatformContext;
 import com.techeazyhq.kit.requestcontext.RequestContext;
 import com.techeazyhq.kit.web.Problems;
 import java.util.List;
@@ -38,8 +39,9 @@ import reactor.core.publisher.Mono;
  * which limit was hit. A tenant at its limit cannot slow another tenant, because the buckets are separate; a caller at its limit does not
  * use up the tenant's allowance beyond the one request that was refused.
  *
- * <p>It runs after authentication and the request context, so the tenant and the caller are the verified ones; a request with no
- * context (health probes, anonymous calls the security chain will refuse) is passed on and left to the edge. Paths in
+ * <p>It runs after authentication and the request context, so the tenant and the caller are the verified ones. A platform caller
+ * (an operator, with no tenant) takes from a bucket of its own at the caller limit. A request with no context (health probes,
+ * anonymous calls the security chain will refuse) is passed on and left to the edge. Paths in
  * {@code exemptPrefixes} (health) are never limited.
  */
 public final class RateLimitWebFilter implements WebFilter, Ordered {
@@ -73,12 +75,27 @@ public final class RateLimitWebFilter implements WebFilter, Ordered {
         return RequestContext.current().map(java.util.Optional::of).onErrorResume(IllegalStateException.class, e -> Mono.just(java.util.Optional.empty()))
                 .flatMap(context -> {
                     if (context.isEmpty()) {
-                        return chain.filter(exchange);
+                        return platform(exchange, chain);
                     }
                     RequestContext ctx = context.get();
                     TokenBuckets.Result caller = buckets.tryAcquire("caller:" + ctx.tenantId() + ":" + ctx.claims().subject(), callerLimit);
                     TokenBuckets.Result tenant = caller.allowed() ? buckets.tryAcquire("tenant:" + ctx.tenantId(), tenantLimit) : caller;
                     return tenant.allowed() ? chain.filter(exchange) : refuse(exchange, tenant);
+                });
+    }
+
+    /**
+     * A platform caller (no tenant, {@link PlatformContext}) takes from its own bucket, at the caller limit, keyed apart from every
+     * tenant's callers; with neither context the request is passed on, as before.
+     */
+    private Mono<Void> platform(ServerWebExchange exchange, WebFilterChain chain) {
+        return PlatformContext.current().map(java.util.Optional::of).onErrorResume(IllegalStateException.class, e -> Mono.just(java.util.Optional.empty()))
+                .flatMap(context -> {
+                    if (context.isEmpty()) {
+                        return chain.filter(exchange);
+                    }
+                    TokenBuckets.Result caller = buckets.tryAcquire("platform:" + context.get().claims().subject(), callerLimit);
+                    return caller.allowed() ? chain.filter(exchange) : refuse(exchange, caller);
                 });
     }
 

@@ -48,8 +48,21 @@ public final class ClaimsParser {
     }
 
     /** {@code code} is one of the {@code CODE_*} constants. */
-    public record Invalid(String code) implements Result {
+    public record Invalid(String code) implements Result, PlatformResult {
     }
+
+    /** The outcome of reading the claims of a platform caller's token ({@link #parsePlatform}). */
+    public sealed interface PlatformResult {
+    }
+
+    public record PlatformValid(PlatformClaims claims) implements PlatformResult {
+    }
+
+    /**
+     * The token names a tenant, so it is a tenant's caller, not the platform's: a service for platform callers refuses it, even when it
+     * comes from an identity provider it trusts, because what a tenant's user may do and what an operator may do are decided apart.
+     */
+    public static final String CODE_HAS_TENANT = "has-tenant";
 
     public static final String CODE_NO_CLAIMS = "no-claims";
     public static final String CODE_NO_SUBJECT = "no-subject";
@@ -111,6 +124,36 @@ public final class ClaimsParser {
             return new Valid(new Claims(subject, tenantId, roles, attributes, null));
         } catch (RuntimeException e) {
             // nothing above should throw; whatever does, the answer is still "not valid", never an exception
+            return new Invalid(CODE_NO_CLAIMS);
+        }
+    }
+
+    /**
+     * Reads a <b>platform</b> caller ({@link PlatformClaims}) from a verified token: a subject and roles, and no tenant at all. A token
+     * that has a tenant claim (where {@code names} places it, or the default {@code tenant_id}), holding anything, even an empty string,
+     * is {@link #CODE_HAS_TENANT}: the absence
+     * of a tenant is what makes a platform caller, so it is checked, never assumed. The product's attributes are not read: a platform
+     * caller has none of a tenant user's (facilities, practitioner). Like {@link #parse}, it never throws.
+     */
+    public static PlatformResult parsePlatform(Map<String, ?> tokenClaims, ClaimNames names) {
+        if (tokenClaims == null || tokenClaims.isEmpty()) {
+            return new Invalid(CODE_NO_CLAIMS);
+        }
+        try {
+            if (!(tokenClaims.get(names.subject()) instanceof String subject) || !Claims.isToken(subject)) {
+                return new Invalid(CODE_NO_SUBJECT);
+            }
+            // the product's tenant claim, and the library's default one as well, so a service configured with the wrong name still
+            // never takes a tenant's token for an operator's
+            if (tokenClaims.containsKey(names.tenantId()) || tokenClaims.containsKey(ClaimNames.defaults().tenantId())) {
+                return new Invalid(CODE_HAS_TENANT);
+            }
+            Set<String> roles = tokens(walk(tokenClaims, names.rolesPath()), Claims.MAX_ROLES);
+            if (roles == null) {
+                return new Invalid(CODE_BAD_ROLES);
+            }
+            return new PlatformValid(new PlatformClaims(subject, roles));
+        } catch (RuntimeException e) {
             return new Invalid(CODE_NO_CLAIMS);
         }
     }

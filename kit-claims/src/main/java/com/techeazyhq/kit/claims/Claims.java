@@ -118,13 +118,13 @@ public record Claims(String subject, UUID tenantId, Set<String> roles, Map<Strin
         return value != null && ATTRIBUTE_NAME.matcher(value).matches();
     }
 
-    private static void require(String value, String what) {
+    static void require(String value, String what) {
         if (!isToken(value)) {
             throw new IllegalArgumentException(what + " must be a plain token (letters, digits and : . _ - @, at most 128)");
         }
     }
 
-    private static Set<String> copyOf(Set<String> values, int max, String what) {
+    static Set<String> copyOf(Set<String> values, int max, String what) {
         if (values == null) {
             throw new NullPointerException(what);
         }

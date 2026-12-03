@@ -344,4 +344,70 @@ class ClaimsParserTest {
         assertEquals(valid(full()), valid(full()));
         assertFalse(valid(full()).equals(valid(with("roles", List.of("nurse")))));
     }
+
+    // ---- platform callers: no tenant, by construction ----------------------------------------------------------------------
+
+    private static final ClaimNames PLATFORM = ClaimNames.defaults().tenantFromExactlyOne("organization").keycloakRealmRoles();
+
+    private static Map<String, Object> operator() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("sub", "op-1");
+        m.put("realm_access", Map.of("roles", List.of("platform_admin", "default-roles-ogh-admin")));
+        m.put("iss", "https://idp.example/realms/admin");
+        return m;
+    }
+
+    private static String platformInvalid(Map<String, Object> token) {
+        return assertInstanceOf(ClaimsParser.Invalid.class, ClaimsParser.parsePlatform(token, PLATFORM)).code();
+    }
+
+    @Test
+    void aTokenWithNoTenantIsAPlatformCallerWithItsRoles() {
+        PlatformClaims claims = assertInstanceOf(ClaimsParser.PlatformValid.class, ClaimsParser.parsePlatform(operator(), PLATFORM)).claims();
+
+        assertEquals("op-1", claims.subject());
+        assertTrue(claims.hasRole("platform_admin"));
+        assertEquals(Set.of("platform_admin", "default-roles-ogh-admin"), claims.roles());
+    }
+
+    @Test
+    void aTokenThatNamesATenantInAnyShapeIsNotAPlatformCaller() {
+        for (Object tenant : new Object[] {TENANT, List.of(TENANT), Map.of(TENANT, Map.of()), "", List.of(), Map.of(), 7}) {
+            Map<String, Object> token = operator();
+            token.put("organization", tenant);
+            assertEquals(ClaimsParser.CODE_HAS_TENANT, platformInvalid(token), String.valueOf(tenant));
+        }
+        Map<String, Object> nullTenant = operator();
+        nullTenant.put("organization", null);
+        assertEquals(ClaimsParser.CODE_HAS_TENANT, platformInvalid(nullTenant), "present but null is still present");
+        Map<String, Object> defaultClaim = operator();
+        defaultClaim.put("tenant_id", TENANT);
+        assertEquals(ClaimsParser.CODE_HAS_TENANT, platformInvalid(defaultClaim), "the library's default tenant claim, whatever the product names");
+    }
+
+    @Test
+    void aPlatformTokenIsStillCheckedForShape() {
+        Map<String, Object> noSubject = operator();
+        noSubject.remove("sub");
+        assertEquals("no-subject", platformInvalid(noSubject));
+        Map<String, Object> badRoles = operator();
+        badRoles.put("realm_access", Map.of("roles", List.of("two words")));
+        assertEquals("bad-roles", platformInvalid(badRoles));
+        assertEquals("no-claims", platformInvalid(new LinkedHashMap<>()));
+        assertEquals("no-claims", platformInvalid(null));
+    }
+
+    @Test
+    void aPlatformTokenIsNeverATenantCallerEither() {
+        // the tenant parser keeps refusing it: code written for a tenant's caller never receives an operator
+        assertEquals("no-tenant", assertInstanceOf(ClaimsParser.Invalid.class, ClaimsParser.parse(operator(), PLATFORM)).code());
+    }
+
+    @Test
+    void platformClaimsHoldPlainTokensOnlyAndPrintNothingElse() {
+        assertThrows(IllegalArgumentException.class, () -> new PlatformClaims("two words", Set.of()));
+        assertThrows(IllegalArgumentException.class, () -> new PlatformClaims("op", Set.of("bad role")));
+        assertThrows(NullPointerException.class, () -> new PlatformClaims("op", null));
+        assertEquals("PlatformClaims[subject=op, roles=[platform_operator]]", new PlatformClaims("op", Set.of("platform_operator")).toString());
+    }
 }
