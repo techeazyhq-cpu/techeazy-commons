@@ -1,0 +1,41 @@
+# Copyright 2026 Vasantha Kumar
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# @author Vasantha Kumar <vasantha.kumar@hotmail.com>
+
+# The TechEazyHQ web libraries (docs/design-system.md). A product consumes a package from a sibling checkout of this repository
+# ("file:" dependency, installed as a copy whose peer dependencies, React among them, are the product's own).
+
+# a version published less than three days ago is not installed, and an install that would need one fails
+minimumReleaseAge: 4320
+minimumReleaseAgeStrict: true
+
+packages:
+  - design-system
+
+catalog:
+  # peers of the design system: a product pins the same exact versions
+  react: 19.3.1
+  react-dom: 19.3.1
+  react-aria-components: 1.22.1
+  # build and test tooling
+  "@types/react": 19.3.3
+  "@types/react-dom": 19.3.0
+  "@types/node": 22.20.7
+  "@vitejs/plugin-react": 6.3.0
+  typescript: 5.9.3
+  vite: 8.4.0
+  vitest: 5.1.2
+  "@playwright/test": 1.65.1
+  "@axe-core/playwright": 4.14.1
