@@ -1,0 +1,37 @@
+{
+  "name": "@techeazy/i18n",
+  "version": "0.1.0",
+  "description": "Languages and language packs for a web frontend: message formatting with plurals, lazy packs per language, a React provider shared across micro-frontends, and a pack check.",
+  "license": "Apache-2.0",
+  "author": "Vasantha Kumar <vasantha.kumar@hotmail.com>",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pack-check": "./tools/pack-check.mjs"
+  },
+  "files": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "src/**/*.mjs",
+    "src/**/*.d.mts",
+    "!src/**/*.test.ts",
+    "!src/**/*.test.tsx",
+    "tools/*.mjs"
+  ],
+  "scripts": {
+    "check": "tsc -p .",
+    "test": "vitest run src tools"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

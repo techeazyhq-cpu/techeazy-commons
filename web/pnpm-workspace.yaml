@@ -23,6 +23,7 @@ minimumReleaseAgeStrict: true
 
 packages:
   - design-system
+  - i18n
 
 catalog:
   # peers of the design system: a product pins the same exact versions
