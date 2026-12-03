@@ -20,10 +20,18 @@ package com.techeazyhq.kit.cqrs.r2dbc;
 
 /**
  * The tables the adapters use. A product puts this in its own migration, in its own schema, next to its aggregates, and adds
- * what its standards require (row-level security on {@code tenant_id}, column tags, a database role for the relay that may read
- * across tenants). The library creates nothing by itself.
+ * what its standards require: row-level security on {@code tenant_id} ({@link #rowLevelSecurity}), column tags, grants. The library
+ * creates nothing by itself.
  */
 public final class CqrsSchema {
+
+    /**
+     * The setting the adapters set, for the transaction only, when they read or record across tenants: the relay reading the log, the
+     * projection runner reading it and recording its positions ({@code RelayScope}). The row-level security of
+     * {@link #rowLevelSecurity} lets such a transaction see every tenant's rows of the log; nothing else does.
+     */
+    public static final String RELAY_SCOPE_SETTING = "app.scope";
+    public static final String RELAY_SCOPE = "relay";
 
     public static final String DDL = """
             CREATE TABLE cqrs_event_log (
@@ -65,6 +73,33 @@ public final class CqrsSchema {
      */
     public static final String ADD_APPENDED_AT =
             "ALTER TABLE cqrs_event_log ADD COLUMN IF NOT EXISTS appended_at timestamptz NOT NULL DEFAULT clock_timestamp()";
+
+    /**
+     * Row-level security for the two tables that carry a tenant, FORCEd so that even the owner is subject to it. A transaction sees a
+     * tenant's rows of the log when it set {@code tenantSetting} (the product's own, such as {@code app.tenant_id}) to that tenant, and
+     * every tenant's when it is in the relay scope. An event is appended only in its own tenant's transaction (the change and its event
+     * commit together, so the tenant is always set). The projection runner records positions in the relay scope. With neither setting a
+     * transaction sees nothing.
+     */
+    public static String rowLevelSecurity(String tenantSetting) {
+        if (tenantSetting == null || !tenantSetting.matches("[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*")) {
+            throw new IllegalArgumentException("tenantSetting is a custom setting such as app.tenant_id");
+        }
+        String tenant = "tenant_id = NULLIF(current_setting('" + tenantSetting + "', true), '')::uuid";
+        String relay = "current_setting('" + RELAY_SCOPE_SETTING + "', true) = '" + RELAY_SCOPE + "'";
+        return """
+                ALTER TABLE cqrs_event_log ENABLE ROW LEVEL SECURITY;
+                ALTER TABLE cqrs_event_log FORCE ROW LEVEL SECURITY;
+                CREATE POLICY cqrs_event_log_isolation ON cqrs_event_log
+                    USING (%1$s OR %2$s)
+                    WITH CHECK (%1$s);
+                ALTER TABLE cqrs_projection_position ENABLE ROW LEVEL SECURITY;
+                ALTER TABLE cqrs_projection_position FORCE ROW LEVEL SECURITY;
+                CREATE POLICY cqrs_projection_position_isolation ON cqrs_projection_position
+                    USING (%1$s OR %2$s)
+                    WITH CHECK (%1$s OR %2$s);
+                """.formatted(tenant, relay);
+    }
 
     private CqrsSchema() {
     }

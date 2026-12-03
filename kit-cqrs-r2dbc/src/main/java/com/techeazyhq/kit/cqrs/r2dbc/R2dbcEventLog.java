@@ -55,6 +55,9 @@ import reactor.core.publisher.Mono;
  * transaction that appends (bound it with a request time budget and the database's idle_in_transaction_session_timeout); a
  * rollback after the append delays readers by that tolerance, which is why the append stays the last statement. Version
  * conflicts are then detected by the table's unique key instead of by the lock.
+ *
+ * <p><b>Tenants.</b> With {@link CqrsSchema#rowLevelSecurity}, an append is checked against the tenant its transaction set, and
+ * {@link #read} and {@link #head}, which serve the relay and the projections across tenants, run in the relay scope.
  */
 public final class R2dbcEventLog implements EventLog {
 
@@ -62,6 +65,7 @@ public final class R2dbcEventLog implements EventLog {
     private static final long LOCK_KEY = 0x6B6974_43515253L;
 
     private final DatabaseClient db;
+    private final RelayScope relay;
     private final Duration lockWait;
     private final Duration gapTolerance;
 
@@ -89,6 +93,7 @@ public final class R2dbcEventLog implements EventLog {
 
     private R2dbcEventLog(DatabaseClient db, Duration lockWait, Duration gapTolerance) {
         this.db = Objects.requireNonNull(db, "db");
+        this.relay = new RelayScope(db);
         if (lockWait != null && (lockWait.isNegative() || lockWait.isZero())) {
             throw new IllegalArgumentException("lockWait must be positive, or null for no bound");
         }
@@ -161,7 +166,8 @@ public final class R2dbcEventLog implements EventLog {
                         row.get("aggregate_id", String.class), row.get("version", Long.class), row.get("type", String.class),
                         row.get("occurred_at", OffsetDateTime.class).toInstant(), row.get("payload", String.class))),
                         row.get("age_ms", Long.class)))
-                .all();
+                .all()
+                .as(relay::many);
         if (gapTolerance == null) {
             return rows.map(Row::event);
         }
@@ -191,6 +197,7 @@ public final class R2dbcEventLog implements EventLog {
     @Override
     public Mono<Long> head() {
         return db.sql("SELECT COALESCE(MAX(sequence), 0) AS head FROM cqrs_event_log")
-                .map((row, meta) -> row.get("head", Long.class)).one();
+                .map((row, meta) -> row.get("head", Long.class)).one()
+                .as(relay::one);
     }
 }

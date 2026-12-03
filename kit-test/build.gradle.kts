@@ -34,4 +34,6 @@ dependencies {
 dependencies {
     testImplementation(project(":kit-dom"))
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // PostgresRowLevelSecurityTest talks to a real PostgreSQL over JDBC
+    testRuntimeOnly("org.postgresql:postgresql:42.7.14")
 }
