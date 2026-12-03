@@ -1,0 +1,109 @@
+/*
+ * Copyright 2026 Vasantha Kumar
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * @author Vasantha Kumar <vasantha.kumar@hotmail.com>
+ */
+
+/* The base components' styles: tz-* classes, React Aria's state attributes (data-focus-visible, data-pressed, data-invalid...), and
+   only the tokens. Focus is always visible (WCAG 2.4.7, 2.4.11) and survives forced colours; every control is at least
+   --tz-target-min high (2.5.8). */
+.tz-root { background: var(--tz-color-bg); color: var(--tz-color-text); font: var(--tz-font-size-md)/var(--tz-line-height) var(--tz-font-family); }
+
+.tz-button, .tz-select-button, .tz-input, .tz-checkbox, .tz-link, .tz-option, .tz-dialog { outline: none; }
+.tz-button[data-focus-visible], .tz-select-button[data-focus-visible], .tz-input[data-focused], .tz-link[data-focus-visible],
+.tz-checkbox[data-focus-visible] .tz-checkbox-box, .tz-option[data-focus-visible] {
+  outline: var(--tz-focus-width) solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+.tz-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--tz-space-2);
+  min-height: var(--tz-target-min); min-width: var(--tz-target-min); padding: 0 var(--tz-space-4);
+  font: inherit; font-weight: 600; border-radius: var(--tz-radius); border: 1px solid var(--tz-color-border-strong);
+  background: var(--tz-color-bg); color: var(--tz-color-text); cursor: pointer;
+  transition: background-color var(--tz-duration), border-color var(--tz-duration);
+}
+.tz-button[data-hovered] { background: var(--tz-color-surface); }
+.tz-button[data-pressed] { border-color: var(--tz-color-text); }
+.tz-button--primary { background: var(--tz-color-accent); border-color: var(--tz-color-accent); color: var(--tz-color-on-accent); }
+.tz-button--primary[data-hovered], .tz-button--primary[data-pressed] { background: var(--tz-color-accent); filter: brightness(0.92); }
+.tz-button--danger { background: var(--tz-color-danger); border-color: var(--tz-color-danger); color: var(--tz-color-on-danger); }
+.tz-button--danger[data-hovered], .tz-button--danger[data-pressed] { background: var(--tz-color-danger); filter: brightness(0.92); }
+.tz-button[data-disabled] { cursor: not-allowed; opacity: 1; background: var(--tz-color-surface); border-color: var(--tz-color-border);
+  color: var(--tz-color-text-muted); filter: none; }
+
+.tz-field { display: flex; flex-direction: column; gap: var(--tz-space-1); max-width: 32rem; }
+.tz-label { font-weight: 600; }
+.tz-required { color: var(--tz-color-danger); }
+.tz-description { color: var(--tz-color-text-muted); font-size: var(--tz-font-size-sm); }
+.tz-error { color: var(--tz-color-danger); font-size: var(--tz-font-size-sm); font-weight: 600; }
+.tz-input {
+  min-height: var(--tz-target-min); padding: 0 var(--tz-space-3); font: inherit; color: var(--tz-color-text);
+  background: var(--tz-color-bg); border: 1px solid var(--tz-color-border-strong); border-radius: var(--tz-radius);
+}
+.tz-input[data-invalid] { border-color: var(--tz-color-danger); border-width: 2px; }
+.tz-input[data-disabled] { background: var(--tz-color-surface); color: var(--tz-color-text-muted); }
+
+.tz-checkbox { display: inline-flex; align-items: center; gap: var(--tz-space-2); min-height: var(--tz-target-min); cursor: pointer; }
+.tz-checkbox-box {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; flex: none;
+  border: 2px solid var(--tz-color-border-strong); border-radius: 4px; background: var(--tz-color-bg); color: var(--tz-color-on-accent);
+}
+.tz-checkbox[data-selected] .tz-checkbox-box, .tz-checkbox[data-indeterminate] .tz-checkbox-box { background: var(--tz-color-accent); border-color: var(--tz-color-accent); }
+.tz-checkbox[data-invalid] .tz-checkbox-box { border-color: var(--tz-color-danger); }
+.tz-checkbox[data-disabled] { cursor: not-allowed; color: var(--tz-color-text-muted); }
+.tz-checkbox-box svg { width: 1rem; height: 1rem; }
+
+.tz-select-button {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: var(--tz-space-3);
+  min-height: var(--tz-target-min); min-width: 12rem; padding: 0 var(--tz-space-3); font: inherit; color: var(--tz-color-text);
+  background: var(--tz-color-bg); border: 1px solid var(--tz-color-border-strong); border-radius: var(--tz-radius); cursor: pointer;
+}
+.tz-select[data-invalid] .tz-select-button { border-color: var(--tz-color-danger); border-width: 2px; }
+.tz-select-value[data-placeholder] { color: var(--tz-color-text-muted); }
+.tz-popover { background: var(--tz-color-bg); border: 1px solid var(--tz-color-border-strong); border-radius: var(--tz-radius);
+  min-width: var(--trigger-width); box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); }
+.tz-listbox { padding: var(--tz-space-1); outline: none; max-height: 20rem; overflow: auto; }
+.tz-option { display: flex; align-items: center; min-height: var(--tz-target-min); padding: 0 var(--tz-space-3); border-radius: 4px;
+  cursor: pointer; color: var(--tz-color-text); }
+.tz-option[data-focused] { background: var(--tz-color-surface); }
+.tz-option[data-selected] { font-weight: 700; background: var(--tz-color-accent-subtle); }
+.tz-option[data-selected]::before { content: "\2713"; margin-right: var(--tz-space-2); }
+
+.tz-modal-overlay { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); display: flex; align-items: center; justify-content: center;
+  padding: var(--tz-space-4); z-index: 100; }
+.tz-modal { background: var(--tz-color-bg); color: var(--tz-color-text); border-radius: var(--tz-radius); max-width: 36rem; width: 100%;
+  max-height: calc(100vh - 2rem); overflow: auto; border: 1px solid var(--tz-color-border-strong); }
+.tz-dialog { padding: var(--tz-space-6); }
+.tz-dialog-title { margin: 0 0 var(--tz-space-4); font-size: var(--tz-font-size-lg); }
+.tz-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--tz-space-2); margin-top: var(--tz-space-6); }
+
+.tz-alert { display: flex; flex-direction: column; gap: var(--tz-space-1); padding: var(--tz-space-3) var(--tz-space-4);
+  border-left: 4px solid; border-radius: var(--tz-radius); color: var(--tz-color-text); }
+.tz-alert-title { font-weight: 700; margin: 0; }
+.tz-alert--info { border-color: var(--tz-color-accent); background: var(--tz-color-info-subtle); }
+.tz-alert--success { border-color: var(--tz-color-success); background: var(--tz-color-success-subtle); }
+.tz-alert--warning { border-color: var(--tz-color-warning); background: var(--tz-color-warning-subtle); }
+.tz-alert--danger { border-color: var(--tz-color-danger); background: var(--tz-color-danger-subtle); }
+
+.tz-link { color: var(--tz-color-accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; border-radius: 2px; }
+.tz-link[data-hovered] { text-decoration-thickness: 2px; }
+
+@media (forced-colors: active) {
+  .tz-button[data-focus-visible], .tz-select-button[data-focus-visible], .tz-input[data-focused], .tz-link[data-focus-visible],
+  .tz-checkbox[data-focus-visible] .tz-checkbox-box, .tz-option[data-focus-visible] { outline-color: Highlight; }
+  .tz-checkbox[data-selected] .tz-checkbox-box { background: Highlight; color: HighlightText; }
+  .tz-option[data-selected] { outline: 2px solid Highlight; }
+}

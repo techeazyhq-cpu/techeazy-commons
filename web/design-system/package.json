@@ -1,0 +1,39 @@
+{
+  "name": "@techeazy/design-system",
+  "version": "0.1.0",
+  "description": "Design tokens and accessible base components (WCAG 2.2 AA) on React Aria Components, themed per product.",
+  "license": "Apache-2.0",
+  "author": "Vasantha Kumar <vasantha.kumar@hotmail.com>",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/tokens.css",
+    "./components.css": "./src/components.css",
+    "./contrast-check": "./tools/contrast-check.mjs"
+  },
+  "scripts": {
+    "check": "tsc -p .",
+    "test": "vitest run src",
+    "gallery": "vite --config gallery/vite.config.ts",
+    "a11y": "playwright test"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-aria-components": "1.22.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "catalog:",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "react": "catalog:",
+    "react-aria-components": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}
