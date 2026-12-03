@@ -1,0 +1,67 @@
+# Copyright 2026 Vasantha Kumar
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# @author Vasantha Kumar <vasantha.kumar@hotmail.com>
+#
+# The namespaces on a development or test cluster (docs/common-infrastructure.md): `common` for the shared third-party servers,
+# one namespace per product. A product reaches a server as <server>.common.svc.cluster.local, the same names as compose.yml.
+# `common` admits traffic only from itself and from the products' namespaces listed in the policy below; add a product there.
+#
+#   kubectl apply -f infra/common/k8s/namespaces.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: common
+  labels:
+    app.kubernetes.io/part-of: techeazy-common
+    techeazyhq.com/role: infrastructure
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: consent-manager
+  labels:
+    techeazyhq.com/role: product
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: notification
+  labels:
+    techeazyhq.com/role: product
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: onegreenhealth
+  labels:
+    techeazyhq.com/role: product
+---
+# Only the products get in: everything else is denied, including other namespaces on the same cluster.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: common-clients-only
+  namespace: common
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [consent-manager, notification, onegreenhealth]
