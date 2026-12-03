@@ -1,0 +1,2 @@
+# The shared servers' scripts and lists run inside Linux containers: a checkout on Windows must keep them LF.
+infra/common/** text eol=lf

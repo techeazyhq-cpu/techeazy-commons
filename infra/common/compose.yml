@@ -1,0 +1,181 @@
+# Copyright 2026 Vasantha Kumar
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# @author Vasantha Kumar <vasantha.kumar@hotmail.com>
+#
+# `common`: the third-party servers every TechEazyHQ product shares on a developer's machine (docs/common-infrastructure.md).
+# PostgreSQL (a database each), Redis (an index each), Pulsar (a tenant each), Keycloak (realms each), OPA (a policy package
+# each) and Mailpit (one inbox), on the network `common`. Each product runs as its own compose project on that network and
+# finds the servers by these names. Start this first and wait until it is healthy:
+#
+#   docker compose -f ../techeazy-commons/infra/common/compose.yml up -d --wait
+#
+# The servers start empty of any product's content. This project creates each product's database and roles
+# (databases.conf) and Pulsar tenant (pulsar-tenants.conf) on every start; a product loads its own realms and policies
+# (bin/load-realms.sh, bin/load-policy.sh) and runs its own migrations.
+#
+# Development only: the passwords are throwaway values, everything is plaintext, and the ports listen on 127.0.0.1
+# (COMMON_BIND=0.0.0.0 to reach them from a phone on the same network). Real environments use managed or per-product servers.
+# ONE `common` per machine: stop any other project named `common` first (`docker compose -p common down`, without -v).
+name: common
+
+networks:
+  default:
+    name: common
+
+x-small: &small
+  deploy:
+    resources:
+      limits: {cpus: "0.25", memory: 128m}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      # the superuser: only db-init and an operator use it; every product connects as its own roles
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_dev
+      POSTGRES_DB: postgres
+    ports: ["${COMMON_BIND:-127.0.0.1}:5432:5432"]
+    volumes:
+      - common-pgdata:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 768m}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Every product's database and roles (databases.conf), created if missing on every start, so a product added to the
+  # list later gets its database without wiping the volume.
+  db-init:
+    image: postgres:16-alpine
+    entrypoint: ["sh", "/common/db-init.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: postgres_dev
+    volumes:
+      - ./db-init.sh:/common/db-init.sh:ro
+      - ./databases.conf:/common/databases.conf:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    <<: *small
+
+  redis:
+    image: redis:7-alpine
+    ports: ["${COMMON_BIND:-127.0.0.1}:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    <<: *small
+
+  pulsar:
+    image: apachepulsar/pulsar:4.0.7
+    # no functions worker or stream storage: no product uses them, and they cost memory
+    command: sh -c "bin/apply-config-from-env.py conf/standalone.conf && exec bin/pulsar standalone -nfw -nss"
+    environment:
+      PULSAR_MEM: -Xms256m -Xmx768m -XX:MaxDirectMemorySize=384m
+      # notification-service keeps its topics in public/default with this retention (its ADR-040)
+      defaultRetentionTimeInMinutes: "60"
+      defaultRetentionSizeInMB: "1024"
+    ports:
+      - "${COMMON_BIND:-127.0.0.1}:6650:6650"
+      - "${COMMON_BIND:-127.0.0.1}:8180:8080" # the admin API, clear of Keycloak's 8080 and OPA's 8181
+    volumes:
+      - common-pulsardata:/pulsar/data
+    # time to close its journal: compose's default 10 s ends in a kill, which has corrupted the ledger
+    stop_grace_period: 60s
+    deploy:
+      resources:
+        limits: {cpus: "1.5", memory: 1536m}
+    healthcheck:
+      # the broker's own check over HTTP; pulsar-admin would start a JVM every 10 s
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/admin/v2/brokers/health"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+
+  # Every product's Pulsar tenant (pulsar-tenants.conf), created if missing on every start. Namespaces and topics are the product's.
+  pulsar-init:
+    image: apachepulsar/pulsar:4.0.7
+    entrypoint: ["sh", "/common/pulsar-init.sh"]
+    volumes:
+      - ./pulsar-init.sh:/common/pulsar-init.sh:ro
+      - ./pulsar-tenants.conf:/common/pulsar-tenants.conf:ro
+    depends_on:
+      pulsar:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 256m}
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: "true"
+      # its own database, so realms, users and their ids survive a restart
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak_dev
+    ports: ["${COMMON_BIND:-127.0.0.1}:8080:8080"]
+    volumes:
+      # a product's Keycloak extensions (provider jars), when it has any: KEYCLOAK_PROVIDERS=<dir>
+      - ${KEYCLOAK_PROVIDERS:-./keycloak/providers}:/opt/keycloak/providers:ro
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits: {cpus: "1.5", memory: 1g}
+    healthcheck:
+      # the image has no curl: ask the management port's readiness check over bash's /dev/tcp
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  # The policy server. It starts with no policy: each product loads its own package (bin/load-policy.sh), under its own
+  # name (ogh.*, consent.*), and loads it again after OPA restarts (policies pushed over the API live in memory).
+  opa:
+    image: openpolicyagent/opa:1.20.1
+    command: ["run", "--server", "--addr=0.0.0.0:8181"]
+    ports: ["${COMMON_BIND:-127.0.0.1}:8181:8181"]
+    <<: *small
+
+  # one inbox for everything any product sends while developing
+  mailpit:
+    image: axllent/mailpit:v1.31.0
+    ports:
+      - "${COMMON_BIND:-127.0.0.1}:1025:1025" # SMTP
+      - "${COMMON_BIND:-127.0.0.1}:8025:8025" # web UI
+    <<: *small
+
+volumes:
+  # named for this project, never another `common`'s volumes
+  common-pgdata:
+    name: techeazy-common-pgdata
+  common-pulsardata:
+    name: techeazy-common-pulsardata
