@@ -114,6 +114,15 @@ test('a select opens, moves and chooses from the keyboard, and Escape closes it 
   await expect(ward).toContainText('Ward B');
 });
 
+test('an option in another language carries its lang, in the list and once chosen (WCAG 3.1.2)', async ({ page }) => {
+  await open(page);
+  const language = page.getByRole('button', { name: /Language/ });
+  await language.click();
+  await expect(page.getByRole('option', { name: 'हिन्दी' }).locator('[lang="hi"]')).toHaveText('हिन्दी');
+  await page.getByRole('option', { name: 'हिन्दी' }).click();
+  await expect(language.locator('[lang="hi"]')).toHaveText('हिन्दी');
+});
+
 test('a dialog takes focus, keeps it, and gives it back to what opened it; a confirmation is not dismissed by Escape', async ({ page }) => {
   await open(page);
   const trigger = page.getByRole('button', { name: 'Delete the draft' });

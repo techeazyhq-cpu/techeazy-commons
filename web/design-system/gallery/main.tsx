@@ -55,6 +55,8 @@ function Gallery() {
           <TextField label="Record number" name="record" isDisabled defaultValue="R-1001" />
           <Select label="Ward" name="ward" placeholder="Choose a ward"
             options={[{ id: 'a', label: 'Ward A' }, { id: 'b', label: 'Ward B' }, { id: 'c', label: 'Ward C' }]} />
+          <Select label="Language" name="language" defaultSelectedKey="en"
+            options={[{ id: 'en', label: 'English', lang: 'en' }, { id: 'hi', label: 'हिन्दी', lang: 'hi' }]} />
           <Checkbox isSelected={agreed} onChange={setAgreed}>Send me reminders</Checkbox>
           <Checkbox isInvalid>I have checked the dose</Checkbox>
           <Checkbox isDisabled>Not available</Checkbox>

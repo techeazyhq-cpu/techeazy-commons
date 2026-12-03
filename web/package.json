@@ -2,7 +2,7 @@
   "name": "techeazy-web",
   "private": true,
   "version": "0.1.0",
-  "description": "TechEazyHQ web libraries for every product's frontend: the design system (docs/design-system.md).",
+  "description": "TechEazyHQ web libraries for every product's frontend: the design system (docs/design-system.md) and languages (docs/i18n.md).",
   "license": "Apache-2.0",
   "author": "Vasantha Kumar <vasantha.kumar@hotmail.com>",
   "type": "module",

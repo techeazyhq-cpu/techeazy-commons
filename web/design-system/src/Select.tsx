@@ -25,6 +25,8 @@ import { cx } from './cx';
 export interface SelectOption {
   id: Key;
   label: string;
+  /** the language of the label when it is not the page's (a language named in its own language: "हिन्दी"), so it is pronounced right */
+  lang?: string;
 }
 
 export interface SelectProps extends Omit<AriaSelectProps<SelectOption>, 'className' | 'style' | 'children' | 'items'> {
@@ -54,7 +56,7 @@ export function Select({ label, options, description, errorMessage, placeholder,
       <FieldError className="tz-error">{errorMessage}</FieldError>
       <Popover className="tz-popover">
         <ListBox className="tz-listbox" items={options}>
-          {(o) => <ListBoxItem id={o.id} textValue={o.label} className="tz-option">{o.label}</ListBoxItem>}
+          {(o) => <ListBoxItem id={o.id} textValue={o.label} className="tz-option">{o.lang ? <span lang={o.lang}>{o.label}</span> : o.label}</ListBoxItem>}
         </ListBox>
       </Popover>
     </AriaSelect>
