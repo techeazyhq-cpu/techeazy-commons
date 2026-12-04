@@ -53,11 +53,21 @@ public abstract class LayeredArchitectureTest {
         return null;
     }
 
+    /**
+     * The D3 and D4 ports whose waiver of the consent check (a basis other than consent) the Architecture &amp; Compliance Office
+     * reviewed, by class name. Every waiver must be here and nothing else may be, so a new one fails the build until this list is
+     * changed in a reviewed pull request. Empty for a service with none.
+     */
+    protected java.util.Set<String> reviewedConsentWaivers() {
+        return java.util.Set.of();
+    }
+
     @Test
     void noHandlerReachesGuardedDataWithoutTheGuards() {
         JavaClasses importedClasses = new ClassFileImporter().importPackages(basePackage());
 
-        java.util.List<String> violations = GuardedDataRule.violations(importedClasses, basePackage(), accessGuardType(), consentGuardType());
+        java.util.List<String> violations = GuardedDataRule.violations(importedClasses, basePackage(), accessGuardType(), consentGuardType(),
+                reviewedConsentWaivers());
 
         org.junit.jupiter.api.Assertions.assertTrue(violations.isEmpty(), "Guarded data is reached without its guards:\n  "
                 + String.join("\n  ", violations));
