@@ -21,9 +21,12 @@ package com.techeazyhq.kit.test;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaEnumConstant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -33,21 +36,34 @@ import java.util.stream.Collectors;
  * layer that depends on such a port must also depend on the access guard, and for D3 and D4 on the consent guard. The adapters
  * (infrastructure), the composition root (boot) and the port itself are not checked: they implement the port or wire it.
  *
+ * <p><b>Waivers.</b> A D3 or D4 port that declares a legal basis other than consent ({@code basis = EMPLOYMENT}, say) does not need
+ * the consent guard; it still needs the access guard. Because that leaves personal data unchecked against consent, every such port
+ * must be named in the service's reviewed list (the waivers the Architecture &amp; Compliance Office recorded), and the list must name
+ * nothing else: a new waiver, or one whose port changed, fails the build until the list is changed in a reviewed pull request.
+ *
  * <p>The annotation and the guards are named by class name, so this library depends on neither.
  */
 public final class GuardedDataRule {
 
     static final String ANNOTATION = "com.techeazyhq.kit.dom.GuardedData";
     private static final Set<String> NEEDS_CONSENT = Set.of("D3", "D4");
+    private static final String CONSENT = "CONSENT";
 
     private GuardedDataRule() {
     }
 
-    /**
-     * The violations, one line each. {@code consentGuard} may be null for a service with no D3 or D4 port; if there is one, it is a
-     * violation that none is named.
-     */
+    /** The violations, for a service that records no waiver. */
     public static List<String> violations(JavaClasses classes, String basePackage, String accessGuard, String consentGuard) {
+        return violations(classes, basePackage, accessGuard, consentGuard, Set.of());
+    }
+
+    /**
+     * The violations, one line each. {@code consentGuard} may be null for a service with no D3 or D4 port processed on consent; if
+     * there is one, it is a violation that none is named. {@code reviewedWaivers} are the class names of the ports whose waiver of
+     * the consent check was reviewed.
+     */
+    public static List<String> violations(JavaClasses classes, String basePackage, String accessGuard, String consentGuard,
+            Set<String> reviewedWaivers) {
         List<String> found = new ArrayList<>();
         for (JavaClass user : classes) {
             if (!(inLayer(user, basePackage, "app") || inLayer(user, basePackage, "ifc")) || user.isAnnotatedWith(ANNOTATION)) {
@@ -60,11 +76,12 @@ public final class GuardedDataRule {
                 if (!guarded.isAnnotatedWith(ANNOTATION) || !uses.contains(guarded.getName())) {
                     continue;
                 }
-                String classification = guarded.getAnnotationOfType(ANNOTATION).get("classification").map(Object::toString).orElse("");
+                String classification = classification(guarded);
                 if (accessGuard == null || !uses.contains(accessGuard)) {
                     missing.add("the access guard " + accessGuard);
                 }
-                if (NEEDS_CONSENT.contains(classification) && (consentGuard == null || !uses.contains(consentGuard))) {
+                if (NEEDS_CONSENT.contains(classification) && CONSENT.equals(basis(guarded))
+                        && (consentGuard == null || !uses.contains(consentGuard))) {
                     missing.add("the consent guard " + consentGuard + " (the data is " + classification + ")");
                 }
             }
@@ -72,7 +89,44 @@ public final class GuardedDataRule {
                 found.add(user.getName() + " reaches guarded data and does not use " + String.join(" and ", missing));
             }
         }
+        Map<String, String> waivers = waivers(classes);
+        for (Map.Entry<String, String> waiver : waivers.entrySet()) {
+            if (!reviewedWaivers.contains(waiver.getKey())) {
+                found.add(waiver.getKey() + " waives the consent check (" + waiver.getValue()
+                        + ") and is not on the service's reviewed list of waivers");
+            }
+        }
+        for (String reviewed : new TreeSet<>(reviewedWaivers)) {
+            if (!waivers.containsKey(reviewed)) {
+                found.add(reviewed + " is on the reviewed list of waivers but is not a D3 or D4 port with a basis other than consent");
+            }
+        }
         return found;
+    }
+
+    /**
+     * The ports that waive the consent check: each D3 or D4 port with a basis other than consent, by class name, with its class and
+     * basis ("D3, EMPLOYMENT"). The list the Architecture &amp; Compliance Office reviews.
+     */
+    public static Map<String, String> waivers(JavaClasses classes) {
+        Map<String, String> waivers = new TreeMap<>();
+        for (JavaClass guarded : classes) {
+            if (guarded.isAnnotatedWith(ANNOTATION) && NEEDS_CONSENT.contains(classification(guarded))
+                    && !CONSENT.equals(basis(guarded))) {
+                waivers.put(guarded.getName(), classification(guarded) + ", " + basis(guarded));
+            }
+        }
+        return waivers;
+    }
+
+    private static String classification(JavaClass guarded) {
+        return guarded.getAnnotationOfType(ANNOTATION).get("classification").map(Object::toString).orElse("");
+    }
+
+    /** The declared basis, by name; consent when none is declared. */
+    private static String basis(JavaClass guarded) {
+        return guarded.getAnnotationOfType(ANNOTATION).get("basis")
+                .map(value -> value instanceof JavaEnumConstant constant ? constant.name() : value.toString()).orElse(CONSENT);
     }
 
     private static boolean inLayer(JavaClass type, String basePackage, String layer) {
