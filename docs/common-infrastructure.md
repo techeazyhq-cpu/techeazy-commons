@@ -30,6 +30,7 @@ Every TechEazyHQ product (OneGreenHealth, the Consent Manager, notification-serv
 | Apache Pulsar (standalone) | `pulsar:6650`, admin `pulsar:8080` | 6650, admin **8180** | 4.0.7 |
 | Keycloak | `keycloak:8080` | 8080 | 26.0 |
 | OPA | `opa:8181` | 8181 | 1.20.1 |
+| Object store (Versity Gateway, S3 API) | `objects:7070` | 7070 | 1.0.16 |
 | Mailpit | SMTP `mailpit:1025`, UI 8025 | 1025, 8025 | 1.31.0 |
 
 ```bash
@@ -37,18 +38,18 @@ docker compose -f infra/common/compose.yml up -d --wait     # from a product: -f
 docker compose -f infra/common/compose.yml stop             # keeps everything; `down` without -v also keeps the data
 ```
 
-The versions are the newest any product needs: Keycloak 26 for OneGreenHealth's Organizations, Pulsar 4.0 (Pulsar 3.x clients connect to it). A product that needs a newer server moves it here, and every product is tested on it before the change merges.
+The versions are the newest any product needs: Keycloak 26 for OneGreenHealth's Organizations, Pulsar 4.0 (Pulsar 3.x clients connect to it). The object store is Versity Gateway on a directory: it speaks the S3 API that a cloud's object storage speaks, and MinIO no longer publishes images. Its development key is `common` / `common_dev_secret`, path-style addressing, region `us-east-1`. A product that needs a newer server moves it here, and every product is tested on it before the change merges.
 
 ## Each product's share
 
-| Product | PostgreSQL database (owner / app role) | Redis database | Pulsar | Keycloak | OPA |
-|---|---|---|---|---|---|
-| Consent Manager | `consent_manager` (`cm`) | 0 (sandbox 1) | tenants `cm`, `cm-sbx` | its realms and providers | `consent.*` |
-| notification-service | `notification` (`notification` / `notification_app`) | 2 | `public/default`, kept 60 minutes / 1024 MB | none | none |
-| OneGreenHealth | `ogh` (`ogh_owner` / `ogh_app`) | 3 | tenant `ogh` | realms `ogh-staff`, `ogh-patients`, `ogh-admin` | `ogh.*` |
-| Keycloak itself | `keycloak` (`keycloak`) | | | | |
+| Product | PostgreSQL database (owner / app role) | Redis database | Pulsar | Keycloak | OPA | Bucket |
+|---|---|---|---|---|---|---|
+| Consent Manager | `consent_manager` (`cm`) | 0 (sandbox 1) | tenants `cm`, `cm-sbx` | its realms and providers | `consent.*` | |
+| notification-service | `notification` (`notification` / `notification_app`) | 2 | `public/default`, kept 60 minutes / 1024 MB | none | none | |
+| OneGreenHealth | `ogh` (`ogh_owner` / `ogh_app`) | 3 | tenant `ogh` | realms `ogh-staff`, `ogh-patients`, `ogh-admin` | `ogh.*` | `ogh-documents` |
+| Keycloak itself | `keycloak` (`keycloak`) | | | | | |
 
-**What `common` creates** on every start, if missing, and never changes or drops: the databases and roles in `databases.conf` (`db-init`) and the Pulsar tenants in `pulsar-tenants.conf` (`pulsar-init`). Each database is closed to `PUBLIC`, so a product's roles reach its own database only. A product added later gets its share on the next `up`, without wiping a volume.
+**What `common` creates** on every start, if missing, and never changes or drops: the databases and roles in `databases.conf` (`db-init`), the Pulsar tenants in `pulsar-tenants.conf` (`pulsar-init`) and the buckets in `buckets.conf` (the object store, as it starts). Each database is closed to `PUBLIC`, so a product's roles reach its own database only. A product added later gets its share on the next `up`, without wiping a volume.
 
 **What a product loads itself**, because it is the product's content: its schema (its migrations, as the owner role), its Pulsar namespaces and topics, its realms (`bin/load-realms.sh`, which leaves an existing realm alone unless `--replace`), and its policies (`bin/load-policy.sh <product> <file.rego>...`, under the product's own package names). OPA keeps policies loaded over its API in memory: load them again after OPA restarts. A product's Keycloak extensions are mounted with `KEYCLOAK_PROVIDERS=<dir>` when `common` starts.
 
@@ -65,6 +66,6 @@ The versions are the newest any product needs: Keycloak 26 for OneGreenHealth's 
 
 ## Adding a product
 
-1. Add its database line to `databases.conf` and its tenant to `pulsar-tenants.conf`, and choose a Redis index and an OPA package prefix (the table above).
+1. Add its database line to `databases.conf`, its tenant to `pulsar-tenants.conf` and, if it keeps files, its bucket to `buckets.conf`, and choose a Redis index and an OPA package prefix (the table above).
 2. Add its namespace to `k8s/namespaces.yaml` and to the network policy's list.
 3. In the product: point its settings at the names above, and give it a script that starts `common` and loads its realms and policies.

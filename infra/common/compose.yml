@@ -16,13 +16,13 @@
 #
 # `common`: the third-party servers every TechEazyHQ product shares on a developer's machine (docs/common-infrastructure.md).
 # PostgreSQL (a database each), Redis (an index each), Pulsar (a tenant each), Keycloak (realms each), OPA (a policy package
-# each) and Mailpit (one inbox), on the network `common`. Each product runs as its own compose project on that network and
+# each), an S3 object store (a bucket each) and Mailpit (one inbox), on the network `common`. Each product runs as its own compose project on that network and
 # finds the servers by these names. Start this first and wait until it is healthy:
 #
 #   docker compose -f ../techeazy-commons/infra/common/compose.yml up -d --wait
 #
 # The servers start empty of any product's content. This project creates each product's database and roles
-# (databases.conf) and Pulsar tenant (pulsar-tenants.conf) on every start; a product loads its own realms and policies
+# (databases.conf), Pulsar tenant (pulsar-tenants.conf) and bucket (buckets.conf) on every start; a product loads its own realms and policies
 # (bin/load-realms.sh, bin/load-policy.sh) and runs its own migrations.
 #
 # Development only: the passwords are throwaway values, everything is plaintext, and the ports listen on 127.0.0.1
@@ -165,6 +165,27 @@ services:
     ports: ["${COMMON_BIND:-127.0.0.1}:8181:8181"]
     <<: *small
 
+  # The S3 API for a product's files (kit-objectstore): Versity Gateway on a directory, one bucket per product (buckets.conf),
+  # each created at start if missing. MinIO no longer publishes images, and a cloud's object storage is the S3 API in real
+  # environments. One development key for every product: the bucket is the namespace here, not a security boundary.
+  objects:
+    image: versity/versitygw:v1.0.16
+    entrypoint: ["sh", "-c", "for b in $$(grep -v '^[[:space:]]*#' /common/buckets.conf); do mkdir -p /data/$$b; done && exec /app/versitygw --port :7070 posix /data"]
+    environment:
+      ROOT_ACCESS_KEY_ID: common
+      ROOT_SECRET_ACCESS_KEY: common_dev_secret
+    ports: ["${COMMON_BIND:-127.0.0.1}:7070:7070"]
+    volumes:
+      - common-objects:/data
+      - ./buckets.conf:/common/buckets.conf:ro
+    healthcheck:
+      # any answer on the port: an unsigned request is refused with 403, which means the gateway is up
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:7070/ 2>&1 | grep -q 403 || nc -z 127.0.0.1 7070"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    <<: *small
+
   # one inbox for everything any product sends while developing
   mailpit:
     image: axllent/mailpit:v1.31.0
@@ -179,3 +200,5 @@ volumes:
     name: techeazy-common-pgdata
   common-pulsardata:
     name: techeazy-common-pulsardata
+  common-objects:
+    name: techeazy-common-objects
