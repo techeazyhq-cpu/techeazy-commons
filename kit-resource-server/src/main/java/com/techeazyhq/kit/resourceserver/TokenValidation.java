@@ -20,11 +20,13 @@ package com.techeazyhq.kit.resourceserver;
 
 import java.net.URI;
 import java.security.interfaces.RSAPublicKey;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
@@ -88,15 +90,29 @@ public final class TokenValidation {
         return new DelegatingOAuth2TokenValidator<>(checks);
     }
 
-    /** The decoder of a service: keys fetched from the identity provider on the first token, then the checks above. */
+    /**
+     * The decoder of a service: keys fetched from the identity provider on the first token, again when a token names a key not held
+     * (a rollover) and again once they are {@link RefreshingJwkSet#DEFAULT_REFRESH} old (so a key the provider takes away stops being
+     * trusted with no restart), then the checks above.
+     */
     public static ReactiveJwtDecoder decoder(String jwkSetUri, String issuer, String audience) {
         return decoder(jwkSetUri, issuer, audience, Set.of());
     }
 
     /** As {@link #decoder(String, String, String)}, also requiring the authentication methods {@code methods} ({@code amr}). */
     public static ReactiveJwtDecoder decoder(String jwkSetUri, String issuer, String audience, Set<String> methods) {
+        return decoder(jwkSetUri, issuer, audience, methods, RefreshingJwkSet.DEFAULT_REFRESH);
+    }
+
+    /** As {@link #decoder(String, String, String, Set)}, with the keys fetched again once they are {@code refresh} old. */
+    public static ReactiveJwtDecoder decoder(String jwkSetUri, String issuer, String audience, Set<String> methods, Duration refresh) {
+        return decoder(new RefreshingJwkSet(jwkSetUri, refresh, RefreshingJwkSet.DEFAULT_MINIMUM_INTERVAL, Clock.systemUTC()), issuer,
+                audience, methods);
+    }
+
+    static ReactiveJwtDecoder decoder(RefreshingJwkSet keys, String issuer, String audience, Set<String> methods) {
         require(issuer, audience);
-        NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder.withJwkSetUri(jwkSetUri).build();
+        NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder.withJwkSource(keys).jwsAlgorithm(SignatureAlgorithm.RS256).build();
         decoder.setJwtValidator(validator(issuer, audience, methods));
         return decoder;
     }

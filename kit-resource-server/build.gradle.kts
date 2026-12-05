@@ -26,6 +26,7 @@ plugins {
 
 dependencies {
     compileOnly("org.springframework.boot:spring-boot-starter-oauth2-resource-server:4.0.9")
+    compileOnly("io.projectreactor:reactor-core:3.8.8") // the reactive decoder; a service has it through WebFlux
 
     testImplementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server:4.0.9")
     testImplementation("io.projectreactor:reactor-test:3.8.8")
