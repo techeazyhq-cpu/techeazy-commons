@@ -23,7 +23,8 @@
  *
  * Not covered: files that cannot carry comments (JSON), third-party files (the Gradle wrapper, the pnpm lockfile),
  * generated files, and Flyway migrations: editing an applied migration changes its checksum and Flyway then refuses to
- * start against databases that already ran it.
+ * start against databases that already ran it. That is the service's own migrations (db/migration) and the migrations it
+ * runs in each tenant's own schema or database (db/tenant, kit-tenant-placement), each optionally one folder per vendor.
  *
  *   node tools/license-headers/license-headers.mjs          # list files without the header, exit 1 if any
  *   node tools/license-headers/license-headers.mjs --fix    # add the header to them
@@ -67,7 +68,7 @@ const EXCLUDED = [
   /^gradlew(\.bat)?$/,
   /^gradle\/wrapper\//,
   /pnpm-lock\.yaml$/,
-  /\/db\/migration\/([^/]+\/)?[^/]+\.sql$/, // also one folder per database vendor, db/migration/{vendor}
+  /\/db\/(migration|tenant)\/([^/]+\/)?[^/]+\.sql$/, // the service's and the tenants' migrations, also db/{migration,tenant}/{vendor}
   /^\.claude\//,
   /^\.idea\//,
 ];
