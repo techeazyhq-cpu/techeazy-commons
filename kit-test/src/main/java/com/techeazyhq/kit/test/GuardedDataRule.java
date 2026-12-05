@@ -41,6 +41,12 @@ import java.util.stream.Collectors;
  * must be named in the service's reviewed list (the waivers the Architecture &amp; Compliance Office recorded), and the list must name
  * nothing else: a new waiver, or one whose port changed, fails the build until the list is changed in a reviewed pull request.
  *
+ * <p><b>System processes.</b> A class of the application layer that runs with no caller (a saga's steps, a scheduled job) carries
+ * out what a use case already decided under the access guard: there is no one to ask the access policy about. It may reach guarded
+ * data without the access guard only when it is named in the service's reviewed list of system processes, and the list must name
+ * nothing else: a class of the application layer that reaches guarded data. The consent guard is still needed for D3 and D4 data
+ * processed on consent: a process does not consent for anyone. An interface class always has a caller, so it can never be one.
+ *
  * <p>The annotation and the guards are named by class name, so this library depends on neither.
  */
 public final class GuardedDataRule {
@@ -64,7 +70,17 @@ public final class GuardedDataRule {
      */
     public static List<String> violations(JavaClasses classes, String basePackage, String accessGuard, String consentGuard,
             Set<String> reviewedWaivers) {
+        return violations(classes, basePackage, accessGuard, consentGuard, reviewedWaivers, Set.of());
+    }
+
+    /**
+     * The violations, as above, for a service that also runs {@code reviewedSystemProcesses}: the class names of the application
+     * layer's classes that run with no caller, reviewed, which need no access guard.
+     */
+    public static List<String> violations(JavaClasses classes, String basePackage, String accessGuard, String consentGuard,
+            Set<String> reviewedWaivers, Set<String> reviewedSystemProcesses) {
         List<String> found = new ArrayList<>();
+        Set<String> processesReaching = new TreeSet<>();
         for (JavaClass user : classes) {
             if (!(inLayer(user, basePackage, "app") || inLayer(user, basePackage, "ifc")) || user.isAnnotatedWith(ANNOTATION)) {
                 continue;
@@ -77,7 +93,10 @@ public final class GuardedDataRule {
                     continue;
                 }
                 String classification = classification(guarded);
-                if (accessGuard == null || !uses.contains(accessGuard)) {
+                boolean process = inLayer(user, basePackage, "app") && reviewedSystemProcesses.contains(user.getName());
+                if (process) {
+                    processesReaching.add(user.getName());
+                } else if (accessGuard == null || !uses.contains(accessGuard)) {
                     missing.add("the access guard " + accessGuard);
                 }
                 if (NEEDS_CONSENT.contains(classification) && CONSENT.equals(basis(guarded))
@@ -87,6 +106,12 @@ public final class GuardedDataRule {
             }
             if (!missing.isEmpty()) {
                 found.add(user.getName() + " reaches guarded data and does not use " + String.join(" and ", missing));
+            }
+        }
+        for (String reviewed : new TreeSet<>(reviewedSystemProcesses)) {
+            if (!processesReaching.contains(reviewed)) {
+                found.add(reviewed + " is on the reviewed list of system processes but is not a class of the application layer that"
+                        + " reaches guarded data");
             }
         }
         Map<String, String> waivers = waivers(classes);
