@@ -40,6 +40,12 @@ public class TechEazyWebKitAutoConfiguration {
         return new CorrelationIdWebFilter();
     }
 
+    /** Site isolation headers on every response (Cross-Origin-Resource-Policy; COOP and COEP on a page). */
+    @Bean
+    public WebFilter crossOriginIsolationWebFilter() {
+        return new CrossOriginIsolationWebFilter();
+    }
+
     @Bean
     public DomProblemDetailWebExceptionHandler domProblemDetailWebExceptionHandler(ObjectMapper objectMapper) {
         return new DomProblemDetailWebExceptionHandler(objectMapper);
