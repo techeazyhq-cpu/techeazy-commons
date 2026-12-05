@@ -42,6 +42,9 @@ import reactor.core.publisher.Mono;
  *       a {@link BlindIndex}.</li>
  *   <li>Destroying the tenant key makes every value of that tenant, in the database and in every backup, unreadable:
  *       opening then fails with {@link KeyDestroyedException}.</li>
+ *   <li>Rotating the tenant key does not touch stored values: they keep opening, and {@link #rewrap} moves each one to the current
+ *       version without decrypting it, after which the old version can be retired. A key store that cannot be reached is
+ *       {@link KeyServiceUnavailableException}, never a refusal.</li>
  * </ul>
  * A {@code null} value is not encrypted: it stays null (the caller stores null).
  */
@@ -138,7 +141,7 @@ public final class FieldCipher {
         }
         byte[] aad = context.aad();
         return keys.unwrap(context.keyId(), wrapped, aad)
-                .onErrorMap(e -> !(e instanceof KeyDestroyedException), e -> new FieldDecryptionException())
+                .onErrorMap(FieldCipher::opaque)
                 .map(dataKey -> {
                     try {
                         return gcm(Cipher.DECRYPT_MODE, dataKey, nonce, aad, ciphertext);
@@ -148,6 +151,34 @@ public final class FieldCipher {
                         Arrays.fill(dataKey, (byte) 0);
                     }
                 });
+    }
+
+    /**
+     * Rotation: the same sealed value with its data key wrapped again under the current version of the tenant's key
+     * ({@link KeyEncryptionKeys#rewrap}). The value itself is not decrypted here, and its nonce and ciphertext are unchanged, so the
+     * result opens to the same value, for the same context. Store the result in place of the old one; once every value of a key is
+     * rewrapped, its older versions can be retired ({@link KeyAdministration#retireBefore}).
+     */
+    public Mono<String> rewrap(String sealed, FieldContext context) {
+        Objects.requireNonNull(context, "context");
+        String[] parts = sealed == null ? new String[0] : sealed.split("\\.", -1);
+        if (parts.length != 5 || !PREFIX.equals(parts[0]) || !parts[1].equals(context.keyId())) {
+            return Mono.error(new FieldDecryptionException());
+        }
+        byte[] wrapped;
+        try {
+            wrapped = B64D.decode(parts[2]);
+        } catch (IllegalArgumentException e) {
+            return Mono.error(new FieldDecryptionException());
+        }
+        return keys.rewrap(context.keyId(), wrapped, context.aad())
+                .onErrorMap(FieldCipher::opaque)
+                .map(fresh -> PREFIX + "." + parts[1] + "." + B64.encodeToString(fresh) + "." + parts[3] + "." + parts[4]);
+    }
+
+    /** Erased and unavailable are said; every other failure is the one error that says nothing of its cause. */
+    private static Throwable opaque(Throwable e) {
+        return e instanceof KeyDestroyedException || e instanceof KeyServiceUnavailableException ? e : new FieldDecryptionException();
     }
 
     private static byte[] gcm(int mode, byte[] key, byte[] nonce, byte[] aad, byte[] input) throws GeneralSecurityException {
