@@ -35,6 +35,7 @@ class GuardedDataRuleTest {
     private static final String BAD = "com.techeazyhq.kit.test.fixture.bad";
     private static final String WAIVER = "com.techeazyhq.kit.test.fixture.waiver";
     private static final String STAFF = WAIVER + ".dom.StaffStore";
+    private static final String PROCESS = "com.techeazyhq.kit.test.fixture.process";
 
     private static JavaClasses classes(String base) {
         return new ClassFileImporter().importPackages(base);
@@ -126,5 +127,40 @@ class GuardedDataRuleTest {
     void theWaiversAreListedForReview() {
         assertEquals(Map.of(STAFF, "D3, EMPLOYMENT"), GuardedDataRule.waivers(classes(WAIVER)));
         assertEquals(Map.of(), GuardedDataRule.waivers(classes(GOOD)));
+    }
+
+    private static List<String> processViolations(Set<String> reviewed) {
+        return GuardedDataRule.violations(classes(PROCESS), PROCESS, PROCESS + ".app.AccessCheck", PROCESS + ".app.ConsentCheck", Set.of(),
+                reviewed);
+    }
+
+    @Test
+    void aClassWithNoCallerNeedsTheAccessGuardUntilItIsReviewed() {
+        assertTrue(processViolations(Set.of()).stream().anyMatch(v -> v.startsWith(PROCESS + ".app.FinishLabel ") && v.contains("access guard")));
+    }
+
+    @Test
+    void aReviewedSystemProcessNeedsNoAccessGuard() {
+        List<String> found = processViolations(Set.of(PROCESS + ".app.FinishLabel"));
+
+        assertTrue(found.stream().noneMatch(v -> v.startsWith(PROCESS + ".app.FinishLabel")), found.toString());
+    }
+
+    @Test
+    void aReviewedSystemProcessStillNeedsTheConsentGuard() {
+        List<String> found = processViolations(Set.of(PROCESS + ".app.FinishNote"));
+
+        assertTrue(found.stream().anyMatch(v -> v.startsWith(PROCESS + ".app.FinishNote ") && v.contains("consent guard")
+                && !v.contains("access guard")), found.toString());
+    }
+
+    @Test
+    void theReviewedListOfSystemProcessesNamesOnlyApplicationClassesThatReachGuardedData() {
+        List<String> found = processViolations(Set.of(PROCESS + ".app.FinishLabel", PROCESS + ".app.Unrelated", PROCESS + ".ifc.Callback"));
+
+        assertTrue(found.stream().anyMatch(v -> v.startsWith(PROCESS + ".app.Unrelated is on")), found.toString());
+        assertTrue(found.stream().anyMatch(v -> v.startsWith(PROCESS + ".ifc.Callback is on")), found.toString());
+        assertTrue(found.stream().anyMatch(v -> v.startsWith(PROCESS + ".ifc.Callback reaches") && v.contains("access guard")),
+                "an interface class always has a caller: " + found);
     }
 }
