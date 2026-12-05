@@ -16,13 +16,14 @@
 #
 # `common`: the third-party servers every TechEazyHQ product shares on a developer's machine (docs/common-infrastructure.md).
 # PostgreSQL (a database each), Redis (an index each), Pulsar (a tenant each), Keycloak (realms each), OPA (a policy package
-# each), an S3 object store (a bucket each) and Mailpit (one inbox), on the network `common`. Each product runs as its own compose project on that network and
+# each), an S3 object store (a bucket each), OpenBao (a transit
+# mount each, for tenant keys) and Mailpit (one inbox), on the network `common`. Each product runs as its own compose project on that network and
 # finds the servers by these names. Start this first and wait until it is healthy:
 #
 #   docker compose -f ../techeazy-commons/infra/common/compose.yml up -d --wait
 #
 # The servers start empty of any product's content. This project creates each product's database and roles
-# (databases.conf), Pulsar tenant (pulsar-tenants.conf) and bucket (buckets.conf) on every start; a product loads its own realms and policies
+# (databases.conf), Pulsar tenant (pulsar-tenants.conf), bucket (buckets.conf) and transit mount (keys.conf) on every start; a product loads its own realms and policies
 # (bin/load-realms.sh, bin/load-policy.sh) and runs its own migrations.
 #
 # Development only: the passwords are throwaway values, everything is plaintext, and the ports listen on 127.0.0.1
@@ -186,6 +187,27 @@ services:
       retries: 20
     <<: *small
 
+  # The key service (kit-kms-openbao): OpenBao with a transit mount per product (keys.conf), enabled at start if missing. Unlike dev
+  # mode it keeps its keys on a volume, so sealed data still opens after a restart: openbao/start.sh initialises it once, keeps the
+  # unseal key on that same volume (development only) and unseals it on every start. One development token, COMMON_KEYS_TOKEN,
+  # with the root policy: a product gives its services narrower tokens with the policies kit-kms-openbao ships.
+  keys:
+    image: openbao/openbao:2.4.4
+    entrypoint: ["sh", "/common/openbao/start.sh"]
+    environment:
+      COMMON_KEYS_TOKEN: common_dev_keys
+    ports: ["${COMMON_BIND:-127.0.0.1}:8200:8200"]
+    volumes:
+      - common-keys:/openbao/file
+      - ./openbao:/common/openbao:ro
+      - ./keys.conf:/common/keys.conf:ro
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    <<: *small
+
   # one inbox for everything any product sends while developing
   mailpit:
     image: axllent/mailpit:v1.31.0
@@ -202,3 +224,5 @@ volumes:
     name: techeazy-common-pulsardata
   common-objects:
     name: techeazy-common-objects
+  common-keys:
+    name: techeazy-common-keys

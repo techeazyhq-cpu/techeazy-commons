@@ -142,7 +142,7 @@ class FieldCipherTest {
         String sealedA = seal(SECRET, a);
         String sealedB = seal(SECRET, b);
 
-        keys.destroy(TENANT_A);
+        keys.destroy(TENANT_A).block();
 
         StepVerifier.create(cipher.decrypt(sealedA, a)).expectError(KeyDestroyedException.class).verify();
         StepVerifier.create(cipher.decrypt(sealedB, b)).expectNext(SECRET).verifyComplete();
@@ -195,5 +195,85 @@ class FieldCipherTest {
         }).subscribeOn(reactor.core.scheduler.Schedulers.parallel()).collectList().block();
 
         assertEquals(java.util.List.of(), wrong);
+    }
+
+    @Test
+    void aRotatedKeyStillOpensOldValuesAndARewrapMovesThemWithoutChangingTheCiphertext() {
+        FieldContext a = ctx(TENANT_A, "patient.diagnosis", "row-1");
+        String old = seal(SECRET, a);
+        keys.rotate(TENANT_A).block();
+
+        StepVerifier.create(cipher.decrypt(old, a)).expectNext(SECRET).verifyComplete();
+        String moved = cipher.rewrap(old, a).block();
+
+        String[] before = old.split("\\.");
+        String[] after = moved.split("\\.");
+        assertEquals(before[0] + before[1] + before[3] + before[4], after[0] + after[1] + after[3] + after[4],
+                "the value itself, its nonce and its key id are unchanged: only the wrapped data key moved");
+        assertNotEquals(before[2], after[2]);
+        StepVerifier.create(cipher.decrypt(moved, a)).expectNext(SECRET).verifyComplete();
+    }
+
+    @Test
+    void onceTheOldVersionIsRetiredOnlyRewrappedValuesOpen() {
+        FieldContext a = ctx(TENANT_A, "patient.diagnosis", "row-1");
+        String old = seal(SECRET, a);
+        keys.rotate(TENANT_A).block();
+        String moved = cipher.rewrap(old, a).block();
+
+        keys.retireBefore(TENANT_A, 2).block();
+
+        StepVerifier.create(cipher.decrypt(old, a)).expectError(FieldDecryptionException.class).verify();
+        StepVerifier.create(cipher.decrypt(moved, a)).expectNext(SECRET).verifyComplete();
+        StepVerifier.create(cipher.rewrap(old, a)).expectError(FieldDecryptionException.class).verify();
+    }
+
+    @Test
+    void aRewrapIsBoundToItsContextAndTenantLikeEveryOpen() {
+        FieldContext a = ctx(TENANT_A, "patient.diagnosis", "row-1");
+        String old = seal(SECRET, a);
+        keys.rotate(TENANT_A).block();
+
+        StepVerifier.create(cipher.rewrap(old, ctx(TENANT_A, "patient.diagnosis", "row-2"))).expectError(FieldDecryptionException.class).verify();
+        StepVerifier.create(cipher.rewrap(old, ctx(TENANT_B, "patient.diagnosis", "row-1"))).expectError(FieldDecryptionException.class).verify();
+        StepVerifier.create(cipher.rewrap("fe1.not.a.sealed", a)).expectError(FieldDecryptionException.class).verify();
+    }
+
+    @Test
+    void aBlindIndexStillMatchesAfterTheKeyIsRotatedAndTheOldVersionRetired() {
+        BlindIndex index = new BlindIndex(keys);
+        String before = index.of(TENANT_A, "patient.phone", "+919800000001").block();
+
+        keys.rotate(TENANT_A).block();
+        keys.retireBefore(TENANT_A, 2).block();
+
+        assertEquals(before, index.of(TENANT_A, "patient.phone", "+919800000001").block());
+    }
+
+    @Test
+    void aKeyStoreThatCannotBeReachedIsUnavailableNeverATamperingRefusal() {
+        String sealed = seal(SECRET, ctx(TENANT_A, "patient.diagnosis", "row-1"));
+        KeyEncryptionKeys down = new KeyEncryptionKeys() {
+            @Override
+            public reactor.core.publisher.Mono<byte[]> wrap(String keyId, byte[] dataKey, byte[] context) {
+                return reactor.core.publisher.Mono.error(new KeyServiceUnavailableException("the key service did not answer", null));
+            }
+
+            @Override
+            public reactor.core.publisher.Mono<byte[]> unwrap(String keyId, byte[] wrapped, byte[] context) {
+                return wrap(keyId, wrapped, context);
+            }
+
+            @Override
+            public reactor.core.publisher.Mono<byte[]> derive(String keyId, String label) {
+                return wrap(keyId, null, null);
+            }
+        };
+        FieldCipher unreachable = new FieldCipher(down);
+        FieldContext a = ctx(TENANT_A, "patient.diagnosis", "row-1");
+
+        StepVerifier.create(unreachable.decrypt(sealed, a)).expectError(KeyServiceUnavailableException.class).verify();
+        StepVerifier.create(unreachable.rewrap(sealed, a)).expectError(KeyServiceUnavailableException.class).verify();
+        StepVerifier.create(unreachable.encrypt(SECRET, a)).expectError(KeyServiceUnavailableException.class).verify();
     }
 }

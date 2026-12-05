@@ -56,7 +56,7 @@ class BlindIndexTest {
     void nullHasNoIndexEntryAndAShreddedTenantHasNoIndexAtAll() {
         assertEquals(null, index.of("tenant:a", "patient.phone", null).block());
 
-        keys.destroy("tenant:a");
+        keys.destroy("tenant:a").block();
 
         StepVerifier.create(index.of("tenant:a", "patient.phone", "9876543210")).expectError(KeyDestroyedException.class).verify();
     }
