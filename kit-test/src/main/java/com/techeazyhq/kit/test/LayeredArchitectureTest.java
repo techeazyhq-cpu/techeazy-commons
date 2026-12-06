@@ -62,12 +62,22 @@ public abstract class LayeredArchitectureTest {
         return java.util.Set.of();
     }
 
+    /**
+     * The classes of the application layer that run with no caller (a saga's steps, a scheduled job), carrying out what a use case
+     * already decided under the access guard, as the Architecture &amp; Compliance Office reviewed them: they need no access guard.
+     * The list must name nothing else, so a new one fails the build until it is added in a reviewed pull request. Empty for a
+     * service with none.
+     */
+    protected java.util.Set<String> reviewedSystemProcesses() {
+        return java.util.Set.of();
+    }
+
     @Test
     void noHandlerReachesGuardedDataWithoutTheGuards() {
         JavaClasses importedClasses = new ClassFileImporter().importPackages(basePackage());
 
         java.util.List<String> violations = GuardedDataRule.violations(importedClasses, basePackage(), accessGuardType(), consentGuardType(),
-                reviewedConsentWaivers());
+                reviewedConsentWaivers(), reviewedSystemProcesses());
 
         org.junit.jupiter.api.Assertions.assertTrue(violations.isEmpty(), "Guarded data is reached without its guards:\n  "
                 + String.join("\n  ", violations));
