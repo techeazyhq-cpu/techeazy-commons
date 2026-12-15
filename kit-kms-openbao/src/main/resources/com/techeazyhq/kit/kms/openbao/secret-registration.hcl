@@ -14,11 +14,11 @@
 #
 # @author Vasantha Kumar <vasantha.kumar@hotmail.com>
 #
-# The token of a service that registers secrets (a tenant's credentials made at onboarding): it writes and destroys, and cannot read.
+# The token of a service that registers secrets (a tenant's credentials made at onboarding): it writes and destroys, and cannot read a value (it may ask whether a secret exists: the metadata holds no value).
 # {{mount}} stands for the KV version 2 mount.
 path "{{mount}}/data/*" {
   capabilities = ["create", "update"]
 }
 path "{{mount}}/metadata/*" {
-  capabilities = ["delete"]
+  capabilities = ["read", "delete"]
 }

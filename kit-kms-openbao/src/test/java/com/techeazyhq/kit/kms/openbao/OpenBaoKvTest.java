@@ -82,6 +82,15 @@ class OpenBaoKvTest {
     }
 
     @Test
+    void theRegisteringTokenCanAskWhetherASecretIsThereWithoutReadingIt() {
+        assertFalse(registering().exists("tenants/t6/n").block());
+        registering().put("tenants/t6/n", Map.of("apiKey", "k")).block();
+        assertTrue(registering().exists("tenants/t6/n").block());
+        registering().destroy("tenants/t6/n").block();
+        assertFalse(registering().exists("tenants/t6/n").block());
+    }
+
+    @Test
     void anOddPathOrValueIsRefusedBeforeAnythingIsSent() {
         assertThrows(IllegalArgumentException.class, () -> registering().put("../x", Map.of("a", "b")).block());
         assertThrows(IllegalArgumentException.class, () -> registering().put("a//b", Map.of("a", "b")).block());

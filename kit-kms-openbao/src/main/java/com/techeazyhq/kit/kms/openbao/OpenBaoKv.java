@@ -44,7 +44,7 @@ import reactor.core.publisher.Mono;
 /**
  * Secrets in OpenBao's KV engine, version 2 (the same API as HashiCorp Vault's KV): a small set of named string values at a path, such
  * as a tenant's API key and signing secret. Two sides, two tokens, as for the keys: a service that <b>registers</b> a secret holds the
- * {@link #REGISTRATION_POLICY} (create, update and destroy; it cannot read what it wrote), and a service that <b>uses</b> it holds the
+ * {@link #REGISTRATION_POLICY} (create, update, destroy and ask whether one exists; it cannot read what it wrote), and a service that <b>uses</b> it holds the
  * {@link #READING_POLICY} (read only).
  *
  * <p>Failures: a path that is not allowed is an {@link IllegalArgumentException}; a token that may not do what was asked is an
@@ -145,6 +145,13 @@ public final class OpenBaoKv {
             }
             return values.isEmpty() ? Optional.<Map<String, String>>empty() : Optional.of(values);
         }).defaultIfEmpty(Optional.empty());
+    }
+
+    /** Whether a secret is there, by its metadata: no value is read, so the registering token may ask. */
+    public Mono<Boolean> exists(String path) {
+        return call("GET", "metadata/" + path(path), null).map(answer -> answer.path("data").path("current_version").asInt(0) > 0
+                && answer.path("data").path("versions").path(answer.path("data").path("current_version").asText()).path("deletion_time")
+                        .asText("").isEmpty()).defaultIfEmpty(false);
     }
 
     /** Removes the secret with every version, for good. A secret that is not there is done. */
