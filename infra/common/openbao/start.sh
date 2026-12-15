@@ -44,5 +44,8 @@ fi
 for mount in $(grep -v '^[[:space:]]*#' /common/keys.conf); do
   bao secrets list -format=json | grep -q "\"$mount/\"" || bao secrets enable -path="$mount" transit >/dev/null
 done
+for mount in $(grep -v '^[[:space:]]*#' /common/kv.conf); do
+  bao secrets list -format=json | grep -q "\"$mount/\"" || bao secrets enable -path="$mount" -version=2 kv >/dev/null
+done
 touch /tmp/ready
 wait "$server"

@@ -201,6 +201,7 @@ services:
       - common-keys:/openbao/file
       - ./openbao:/common/openbao:ro
       - ./keys.conf:/common/keys.conf:ro
+      - ./kv.conf:/common/kv.conf:ro
     healthcheck:
       test: ["CMD", "test", "-f", "/tmp/ready"]
       interval: 5s

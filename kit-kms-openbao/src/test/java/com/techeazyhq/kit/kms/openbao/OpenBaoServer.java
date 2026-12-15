@@ -37,6 +37,7 @@ final class OpenBaoServer {
 
     static final String IMAGE = "openbao/openbao:2.4.4";
     static final String MOUNT = "transit";
+    static final String KV_MOUNT = "kv";
     private static final String ROOT = "test-root-token";
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -49,6 +50,8 @@ final class OpenBaoServer {
 
     private static String sealing;
     private static String administering;
+    private static String registering;
+    private static String reading;
 
     private OpenBaoServer() {
     }
@@ -63,6 +66,11 @@ final class OpenBaoServer {
                 OpenBaoTransitKeys.policy(OpenBaoTransitKeys.FIELD_ENCRYPTION_POLICY, MOUNT)));
         root("PUT", "sys/policies/acl/key-administration", Map.of("policy",
                 OpenBaoTransitKeys.policy(OpenBaoTransitKeys.KEY_ADMINISTRATION_POLICY, MOUNT)));
+        root("POST", "sys/mounts/" + KV_MOUNT, Map.of("type", "kv", "options", Map.of("version", "2")));
+        root("PUT", "sys/policies/acl/secret-registration", Map.of("policy", OpenBaoKv.policy(OpenBaoKv.REGISTRATION_POLICY, KV_MOUNT)));
+        root("PUT", "sys/policies/acl/secret-reading", Map.of("policy", OpenBaoKv.policy(OpenBaoKv.READING_POLICY, KV_MOUNT)));
+        registering = token("secret-registration");
+        reading = token("secret-reading");
         sealing = token("field-encryption");
         administering = token("key-administration");
     }
@@ -79,6 +87,16 @@ final class OpenBaoServer {
     /** The token of the key service. */
     static String administrationToken() {
         return administering;
+    }
+
+    /** The token of a service that registers secrets: writes and destroys, cannot read. */
+    static String registrationToken() {
+        return registering;
+    }
+
+    /** The token of a service that uses secrets: reads only. */
+    static String readingToken() {
+        return reading;
     }
 
     private static String token(String policy) {
