@@ -38,9 +38,18 @@ public final class CryptoShredder implements ErasureHook {
 
     private final String name;
     private final KeyAdministration keys;
-    private final Function<ErasureScope, List<String>> keysOf;
+    private final Function<ErasureScope, Flux<String>> keysOf;
 
     public CryptoShredder(String name, KeyAdministration keys, Function<ErasureScope, List<String>> keysOf) {
+        this(name, keys, Objects.requireNonNull(keysOf, "keysOf").andThen(Flux::fromIterable), true);
+    }
+
+    /** As above, where the keys of a scope are found in a store and so come as a stream (the keys of every subject of a tenant). */
+    public static CryptoShredder streaming(String name, KeyAdministration keys, Function<ErasureScope, Flux<String>> keysOf) {
+        return new CryptoShredder(name, keys, keysOf, true);
+    }
+
+    private CryptoShredder(String name, KeyAdministration keys, Function<ErasureScope, Flux<String>> keysOf, boolean streaming) {
         this.name = Objects.requireNonNull(name, "name");
         this.keys = Objects.requireNonNull(keys, "keys");
         this.keysOf = Objects.requireNonNull(keysOf, "keysOf");
@@ -53,7 +62,7 @@ public final class CryptoShredder implements ErasureHook {
 
     @Override
     public Mono<Long> erase(ErasureScope scope) {
-        return Flux.defer(() -> Flux.fromIterable(keysOf.apply(scope))).concatMap(keyId -> keys.destroy(keyId).thenReturn(1L))
+        return Flux.defer(() -> keysOf.apply(scope)).concatMap(keyId -> keys.destroy(keyId).thenReturn(1L))
                 .reduce(0L, Long::sum);
     }
 }
