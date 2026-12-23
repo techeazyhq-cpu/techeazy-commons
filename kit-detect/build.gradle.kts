@@ -16,12 +16,13 @@
  * @author Vasantha Kumar <vasantha.kumar@hotmail.com>
  */
 
-// Identity detectors over authentication and role-change events (OneGreenHealth AD-01 to AD-03). Pure Java, no dependencies.
+// Identity detectors over authentication and role-change events (OneGreenHealth AD-01 to AD-03) and others. Pure Java.
 plugins {
     id("java-library")
 }
 
 dependencies {
+    api(project(":kit-alert")) // the tenancy detector raises an alert signal
     testImplementation(platform("org.junit:junit-bom:5.14.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
