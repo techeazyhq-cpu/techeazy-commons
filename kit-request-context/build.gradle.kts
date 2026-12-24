@@ -28,12 +28,12 @@ dependencies {
     api(project(":kit-claims"))
     api(project(":kit-consent-web"))
 
-    compileOnly("org.springframework.boot:spring-boot-starter-webflux:4.0.9")
-    compileOnly("org.springframework.boot:spring-boot-starter-oauth2-resource-server:4.0.9")
+    compileOnly("org.springframework.boot:spring-boot-starter-webflux:4.0.10")
+    compileOnly("org.springframework.boot:spring-boot-starter-oauth2-resource-server:4.0.10")
 
-    testImplementation("org.springframework.boot:spring-boot-starter-webflux:4.0.9")
-    testImplementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server:4.0.9")
-    testImplementation("org.springframework.boot:spring-boot-jackson2:4.0.9")
+    testImplementation("org.springframework.boot:spring-boot-starter-webflux:4.0.10")
+    testImplementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server:4.0.10")
+    testImplementation("org.springframework.boot:spring-boot-jackson2:4.0.10")
     testImplementation("org.springframework:spring-test:7.0.10")
     testImplementation("io.projectreactor:reactor-test:3.8.8")
     testImplementation(platform("org.junit:junit-bom:5.14.4"))
