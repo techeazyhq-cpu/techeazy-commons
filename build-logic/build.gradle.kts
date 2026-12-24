@@ -30,7 +30,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.springframework.boot:spring-boot-gradle-plugin:4.0.9")
+    implementation("org.springframework.boot:spring-boot-gradle-plugin:4.0.10")
     implementation("io.spring.dependency-management:io.spring.dependency-management.gradle.plugin:1.1.7")
 }
 

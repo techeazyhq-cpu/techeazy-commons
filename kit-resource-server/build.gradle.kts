@@ -25,10 +25,10 @@ plugins {
 }
 
 dependencies {
-    compileOnly("org.springframework.boot:spring-boot-starter-oauth2-resource-server:4.0.9")
+    compileOnly("org.springframework.boot:spring-boot-starter-oauth2-resource-server:4.0.10")
     compileOnly("io.projectreactor:reactor-core:3.8.8") // the reactive decoder; a service has it through WebFlux
 
-    testImplementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server:4.0.9")
+    testImplementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server:4.0.10")
     testImplementation("io.projectreactor:reactor-test:3.8.8")
     testImplementation(platform("org.junit:junit-bom:5.14.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")

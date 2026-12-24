@@ -28,10 +28,10 @@ plugins {
 dependencies {
     api("io.projectreactor:reactor-core:3.8.8")
     // the adapter is a WebClient call: a product on WebFlux brings it, the port alone does not need it
-    compileOnly("org.springframework.boot:spring-boot-starter-webflux:4.0.9")
+    compileOnly("org.springframework.boot:spring-boot-starter-webflux:4.0.10")
 
-    testImplementation("org.springframework.boot:spring-boot-starter-webflux:4.0.9")
-    testImplementation("org.springframework.boot:spring-boot-jackson2:4.0.9")
+    testImplementation("org.springframework.boot:spring-boot-starter-webflux:4.0.10")
+    testImplementation("org.springframework.boot:spring-boot-jackson2:4.0.10")
     testImplementation(platform("org.junit:junit-bom:5.14.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
