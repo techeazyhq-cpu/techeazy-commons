@@ -130,6 +130,24 @@ class SagaEngineTest {
 
     // ---- the happy path ------------------------------------------------------------------------------------------------------
 
+    /** A database that keeps microseconds rounds a finer time, maybe up, past a clock that has not ticked since. */
+    @Test
+    void everyStoredTimeIsAWholeMicrosecond() {
+        clock.now = Instant.parse("2026-11-28T10:00:00.000000700Z");
+        SagaEngine engine = engine(SagaDefinition.builder("precise", "platform")
+                .step(step("first", ctx -> Mono.just(StepOutcome.done()), null, 1))
+                .step(step("second", ctx -> Mono.just(StepOutcome.done()), null, 1)).build());
+
+        SagaInstance saga = engine.start("precise", TENANT, "c-1", Map.of()).block();
+        engine.advance(saga.id()).block();
+
+        assertEquals(2, changes.size(), "stored, then its first step done");
+        for (SagaInstance change : changes) {
+            assertEquals(Instant.parse("2026-11-28T10:00:00Z"), change.nextAttemptAt());
+            assertEquals(Instant.parse("2026-11-28T10:00:00Z"), change.updatedAt());
+        }
+    }
+
     @Test
     void everyStepRunsInOrderAndTheDataTheyProduceIsPassedOn() {
         SagaEngine engine = engine(saga(OK, OK, OK, OK, 3));

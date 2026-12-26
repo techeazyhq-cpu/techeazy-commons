@@ -63,7 +63,8 @@ public final class SagaEngine {
 
     public SagaEngine(SagaStore store, Clock clock, SagaListener listener, List<SagaDefinition> definitions) {
         this.store = Objects.requireNonNull(store, "store");
-        this.clock = Objects.requireNonNull(clock, "clock");
+        // whole microseconds: a database keeps no finer, and rounding a finer time up would make a saga just stored not yet due
+        this.clock = Clock.tick(Objects.requireNonNull(clock, "clock"), Duration.ofNanos(1_000));
         this.listener = Objects.requireNonNull(listener, "listener");
         for (SagaDefinition definition : definitions) {
             if (this.definitions.put(definition.type(), definition) != null) {
