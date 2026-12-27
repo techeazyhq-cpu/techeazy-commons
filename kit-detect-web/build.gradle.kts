@@ -26,6 +26,7 @@ dependencies {
     api(project(":kit-access"))
     api(project(":kit-request-context"))
     api(project(":kit-web"))
+    api(project(":kit-notify"))
 
     compileOnly("org.springframework.boot:spring-boot-starter-webflux:4.0.10")
 
