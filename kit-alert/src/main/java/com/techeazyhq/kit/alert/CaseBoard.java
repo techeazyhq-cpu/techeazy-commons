@@ -25,7 +25,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -36,53 +35,37 @@ import java.util.Optional;
  */
 public final class CaseBoard {
 
-    private final SlaPolicy policy;
-    private final Duration quiet;
+    private final CaseRules rules;
     private final Map<Long, Case> cases = new LinkedHashMap<>();
     private final Map<String, Long> latest = new HashMap<>();
     private long next = 1;
 
     public CaseBoard(SlaPolicy policy, Duration quiet) {
-        this.policy = Objects.requireNonNull(policy, "policy");
-        this.quiet = Objects.requireNonNull(quiet, "quiet");
+        this.rules = new CaseRules(policy, quiet);
     }
 
     /** The case the signal belongs to, new or existing. */
     public synchronized Case raise(Signal signal) {
         Long number = latest.get(signal.key());
-        if (number != null) {
-            Case known = cases.get(number);
-            if (known.status() != Case.Status.CLOSED || suppressed(known, signal.at())) {
-                Case joined = join(known, signal);
-                cases.put(number, joined);
-                return joined;
-            }
+        if (number != null && rules.belongsTo(cases.get(number), signal)) {
+            Case joined = rules.joined(cases.get(number), signal);
+            cases.put(number, joined);
+            return joined;
         }
-        SlaPolicy.Times times = policy.of(signal.severity());
-        Case opened = new Case(next++, signal.detector(), signal.tenantRef(), signal.subjectRef(), signal.severity(), Case.Status.OPEN, 1,
-                signal.at(), signal.at(), signal.at().plus(times.acknowledge()), signal.at().plus(times.resolve()), Optional.empty(),
-                Optional.empty(), Optional.empty());
+        Case opened = rules.opened(next++, signal);
         cases.put(opened.number(), opened);
         latest.put(signal.key(), opened.number());
         return opened;
     }
 
     public synchronized Case acknowledge(long number, String by, Instant at) {
-        Case c = open(number);
-        if (c.status() == Case.Status.ACKNOWLEDGED) {
-            throw new IllegalStateException("the case is already taken");
-        }
-        Case taken = new Case(c.number(), c.detector(), c.tenantRef(), c.subjectRef(), c.severity(), Case.Status.ACKNOWLEDGED, c.signals(),
-                c.openedAt(), c.lastSignalAt(), c.acknowledgeBy(), c.resolveBy(), Optional.of(by), Optional.of(at), Optional.empty());
+        Case taken = rules.acknowledged(known(number), by, at);
         cases.put(number, taken);
         return taken;
     }
 
     public synchronized Case close(long number, Case.Reason reason, String by, Instant at) {
-        Case c = open(number);
-        Case closed = new Case(c.number(), c.detector(), c.tenantRef(), c.subjectRef(), c.severity(), Case.Status.CLOSED, c.signals(),
-                c.openedAt(), c.lastSignalAt(), c.acknowledgeBy(), c.resolveBy(), c.assignee(), c.acknowledgedAt(),
-                Optional.of(new Case.Resolution(Objects.requireNonNull(reason, "reason"), by, at)));
+        Case closed = rules.closed(known(number), reason, by, at);
         cases.put(number, closed);
         return closed;
     }
@@ -106,35 +89,10 @@ public final class CaseBoard {
                 .count() / closed.size());
     }
 
-    private boolean suppressed(Case closed, Instant at) {
-        Case.Resolution r = closed.resolution().orElseThrow();
-        return r.reason() != Case.Reason.CONFIRMED_INCIDENT && at.isBefore(r.at().plus(quiet));
-    }
-
-    private Case join(Case c, Signal s) {
-        Severity worst = s.severity().compareTo(c.severity()) < 0 ? s.severity() : c.severity();
-        Instant ackBy = c.acknowledgeBy();
-        Instant resolveBy = c.resolveBy();
-        if (worst != c.severity()) {
-            SlaPolicy.Times times = policy.of(worst);
-            ackBy = min(ackBy, s.at().plus(times.acknowledge()));
-            resolveBy = min(resolveBy, s.at().plus(times.resolve()));
-        }
-        return new Case(c.number(), c.detector(), c.tenantRef(), c.subjectRef(), worst, c.status(), c.signals() + 1, c.openedAt(),
-                s.at(), ackBy, resolveBy, c.assignee(), c.acknowledgedAt(), c.resolution());
-    }
-
-    private static Instant min(Instant a, Instant b) {
-        return a.isBefore(b) ? a : b;
-    }
-
-    private Case open(long number) {
+    private Case known(long number) {
         Case c = cases.get(number);
         if (c == null) {
             throw new IllegalArgumentException("no such case");
-        }
-        if (c.status() == Case.Status.CLOSED) {
-            throw new IllegalStateException("the case is closed");
         }
         return c;
     }
