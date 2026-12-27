@@ -30,7 +30,9 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
- * Runs detectors on events and rules on requests. A detector is a function from one kind of event to findings; each finding is raised
+ * A signal's detector is the finding's detector and reason, such as {@code AD-06:enumeration}.
+ *
+ * <p>Runs detectors on events and rules on requests. A detector is a function from one kind of event to findings; each finding is raised
  * to the sink, and one that advises blocking also goes on the block list. A detector or a sink that fails never fails the event's
  * producer: the failure is logged by kind.
  */
@@ -99,12 +101,17 @@ public final class DetectionRuntime {
         return events.concatMap(this::observe).then();
     }
 
+    /** Raises findings a product's own check made, as {@link #observe} raises a detector's. */
+    public Mono<Void> raise(List<Finding> found) {
+        return Flux.fromIterable(found).concatMap(this::raise).then();
+    }
+
     private Mono<Void> raise(Finding f) {
         if (f.advice() == Finding.Advice.BLOCK) {
             blockList.block(f);
         }
         Severity severity = f.advice() == Finding.Advice.ALERT ? Severity.P3 : Severity.P2;
-        return Mono.defer(() -> sink.raise(new Signal(f.detector(), f.tenantRef(), f.subjectRef(), severity, f.at())))
+        return Mono.defer(() -> sink.raise(new Signal(f.detector() + ":" + f.reason(), f.tenantRef(), f.subjectRef(), severity, f.at())))
                 .onErrorResume(e -> {
                     LOG.log(System.Logger.Level.ERROR, "a {0} signal was not raised: {1}", f.detector(), e.getClass().getSimpleName());
                     return Mono.empty();
